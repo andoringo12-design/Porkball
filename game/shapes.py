@@ -153,6 +153,7 @@ SHAPES = {
             "吞咽": {"上限": ["0.1"]},
             "消化": {"速度": ["1"]},
             "进食": {"尺寸上限": ["0.5"], "重量倍率": ["0.2"]},
+            "器官": {},
         },
         "deform": None,
         "damaged_shape": {"target": "碎渣", "threshold": 1.0},
@@ -222,7 +223,7 @@ SHAPES = {
     },
     "脑组织": {
         "name": "脑组织",
-        "tags": {},
+        "tags": {"器官": {}},
         "deform": None,
         "damaged_shape": {"target": "碎渣", "threshold": 1.0},
         "base_damage": 0,

@@ -56,12 +56,18 @@ def spawn_piece(world, template_name, x, y):
     )
     piece.behavior = tpl["behavior_cls"]()
     piece.faction = tpl["faction"]
+    head = make_anatomy_part("头颅", "血肉", 0.2)
+    brain = make_anatomy_part("脑组织", "脂肪", 0.05)
+    brain["_hidden"] = True
+    head.setdefault("器官", []).append(brain)
+    piece.anatomy.append(head)
+    torso = make_anatomy_part("躯干", "血肉", 0.4)
+    gut = make_anatomy_part("消化系统", "血肉", 0.2)
+    gut["_hidden"] = True
+    torso.setdefault("器官", []).append(gut)
+    piece.anatomy.append(torso)
+    piece.anatomy.append(make_anatomy_part("移动肢体", "血肉", 0.3))
     piece.anatomy.append(make_anatomy_part("操作肢体", "血肉", 0.2))
-    piece.anatomy.append(make_anatomy_part("消化系统", "血肉", 0.2))
-    piece.anatomy.append(make_anatomy_part("脑组织", "脂肪", 0.05))
-    for p in piece.anatomy:
-        if p["shape"] in ("消化系统", "脑组织"):
-            p["_hidden"] = True
     piece._scale_anatomy()
     world.entities.append(piece)
     return piece

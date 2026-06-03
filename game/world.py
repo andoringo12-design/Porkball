@@ -352,47 +352,53 @@ class World:
 
     def spawn_player(self, x, y):
         self.player = spawn_piece(self, "Player", x, y)
-        self.player.anatomy.insert(1, make_anatomy_part("操作肢体", "血肉", 0.2))
+        self.player.anatomy.append(make_anatomy_part("操作肢体", "血肉", 0.2))
         self.player._scale_anatomy()
         self.player.nutrition_max = 250 * self.player.body_size
         self.player.nutrition = self.player.nutrition_max
 
-        limbs = [p for p in self.player.anatomy if SHAPES.get(p["shape"], {}).get("name") == "操作肢体"]
-        for i, limb in enumerate(limbs):
-            coating = make_item("层型", "皮肤", 0.02)
-            limb["镀层"] = coating
-            limb["_name"] = "左手" if i == 0 else "右手"
-            limb["骨_0"] = make_item("骨头", "骨", 0.3)
-            limb["骨_1"] = make_item("骨头", "骨", 0.3)
-
         for part in self.player.anatomy:
             pshape = SHAPES.get(part["shape"])
-            if pshape:
-                for sn, sd in pshape.get("slots", {}).items():
-                    if "固定" in sd.get("tags", {}):
-                        sub = part.get(sn)
-                        if sub is not None:
-                            max_it = sd.get("max_items")
-                            if max_it == 1:
-                                sub["_hidden"] = True
-                            else:
-                                for s in sub:
-                                    s["_hidden"] = True
+            if not pshape:
+                continue
+            coating = make_item("层型", "皮肤", 0.02)
+            if "镀层" in pshape.get("slots", {}):
+                part["镀层"] = coating
+            if "骨_0" in pshape.get("slots", {}):
+                part["骨_0"] = make_item("骨头", "骨", 0.3)
+            if "骨_1" in pshape.get("slots", {}):
+                part["骨_1"] = make_item("骨头", "骨", 0.3)
+            for sn, sd in pshape.get("slots", {}).items():
+                if "固定" in sd.get("tags", {}):
+                    sub = part.get(sn)
+                    if sub is not None:
+                        max_it = sd.get("max_items")
+                        if max_it == 1:
+                            sub["_hidden"] = True
+                        else:
+                            for s in sub:
+                                s["_hidden"] = True
+
+        limbs = [p for p in self.player.anatomy if SHAPES.get(p["shape"], {}).get("name") == "操作肢体"]
+        for i, limb in enumerate(limbs):
+            limb["_name"] = "左手" if i == 0 else "右手"
+
+        head = next((p for p in self.player.anatomy if p["shape"] == "头颅"), None)
+        if head:
+            brain = next((o for o in head.get("器官", []) if o["shape"] == "脑组织"), None)
+            if brain is not None:
+                skill = make_item("恒古法", "思维", 1.0)
+                skill["_hidden"] = True
+                brain.setdefault("知识", []).append(skill)
+                brain["攻击行为逻辑"] = skill
+                skill2 = make_item("孤手法", "思维", 1.0)
+                skill2["_hidden"] = True
+                brain["知识"].append(skill2)
 
         self.player.inventory.clear()
         bread_longsword = make_item("剑型", "面包", 0.25)
         bread_longsword["零件"] = make_item("棍型", "木", 0.1)
         self.player.inventory.append(bread_longsword)
-
-        brain = next((p for p in self.player.anatomy if p.get("shape") == "脑组织"), None)
-        if brain is not None:
-            skill = make_item("恒古法", "思维", 1.0)
-            skill["_hidden"] = True
-            brain.setdefault("知识", []).append(skill)
-            brain["攻击行为逻辑"] = skill
-            skill2 = make_item("孤手法", "思维", 1.0)
-            skill2["_hidden"] = True
-            brain["知识"].append(skill2)
 
         left_hand = limbs[0]
         ring = make_item("环形", "铁", 0.05)
