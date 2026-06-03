@@ -1682,7 +1682,8 @@ def _draw_backpack_ui(surface, world):
         pygame.draw.rect(surface, (140, 140, 160), (bar_x, bar_y, bar_w, bar_h), border_radius=3)
 
     weight = total_carry_weight(world.player)
-    weight_text = font.render(f"负重: {weight:.3f}", False, (160, 160, 180))
+    max_weight = world.player.strength * 2
+    weight_text = font.render(f"负重: {weight:.3f} / {max_weight:.3f}", False, (160, 160, 180))
     wx = panel_x + panel_w - 8 - weight_text.get_width()
     wy = panel_y + panel_h - 8 - weight_text.get_height()
     surface.blit(weight_text, (wx, wy))
