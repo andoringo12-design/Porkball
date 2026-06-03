@@ -2,6 +2,8 @@ import random
 import math
 from .item import get_penetration, apply_wear, item_damage
 from .shapes import SHAPES
+from . import action_log
+from .item import item_label
 
 
 def select_attack_limb(attacker):
@@ -16,6 +18,7 @@ def select_attack_limb(attacker):
 
 
 def apply_attack(weapon, attacker, defender):
+    action_log.debug(f"COMBAT: {attacker.name}({attacker.x},{attacker.y}) -> {defender.name}({defender.x},{defender.y}) weapon={item_label(weapon)} str={attacker.strength}")
     pre_pen = get_penetration(weapon)
     apply_wear(weapon, attacker.strength, defender.armor_defense, pre_pen, eject_target=attacker.inventory)
 

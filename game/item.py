@@ -1,5 +1,6 @@
 from .materials import MATERIALS
 from .shapes import SHAPES
+from . import action_log
 
 
 def make_item(shape_name, material_name, size):
@@ -162,16 +163,21 @@ def get_penetration(item):
 def apply_wear(item, strength, armor_defense, pre_pen, eject_target=None):
     mat = MATERIALS.get(item["material"])
     if not mat:
+        action_log.log_item_state("wear_no_mat", item)
         item["integrity"] = 0
         check_integrity(item, eject_target)
         return
     tough = item_toughness(item)
     hard = mat.get("hardness", 0)
     if tough == 0 and hard == 0:
+        action_log.debug(f"apply_wear: hard={hard} tough={tough} -> integrity=0")
+        action_log.log_item_state("wear_zero", item)
         item["integrity"] = 0
         check_integrity(item, eject_target)
         return
     base_wear = max(0, (strength + min(strength, max(0, armor_defense - pre_pen)) - hard) / tough) if tough > 0 else 999999
+    action_log.log_item_state("wear_before", item)
+    action_log.debug(f"apply_wear: strength={strength} armor={armor_defense} pre_pen={pre_pen} hard={hard} tough={tough} wear={base_wear:.2f}")
     shape = SHAPES.get(item["shape"])
     if shape:
         for sn, sd in shape.get("slots", {}).items():
@@ -185,6 +191,7 @@ def apply_wear(item, strength, armor_defense, pre_pen, eject_target=None):
                     if sub.get("integrity", 0) <= 0:
                         check_integrity(sub, eject_target)
     item["integrity"] = max(0, item.get("integrity", 0) - base_wear)
+    action_log.log_item_state("wear_after", item)
     check_integrity(item, eject_target)
 
 
@@ -239,8 +246,12 @@ MIN_SHATTER_SIZE = 0.02
 def shatter(item):
     chipped = round(item["size"] * 0.2, 4)
     item["size"] = round(item["size"] - chipped, 4)
+    action_log.log_item_state("shrink", item)
     if chipped >= MIN_SHATTER_SIZE:
-        return make_item("碎屑", item["material"], chipped)
+        scrap = make_item("碎屑", item["material"], chipped)
+        action_log.debug(f"shatter -> scrap size={chipped}")
+        return scrap
+    action_log.debug(f"shatter -> too small, no scrap (chipped={chipped} < {MIN_SHATTER_SIZE})")
     return None
 
 
@@ -254,10 +265,12 @@ def check_integrity(item, eject_target=None):
             target = deform["target"]
             if item["shape"] == target:
                 break
+            action_log.debug(f"deform: {item['shape']} -> {target}")
             target_shape = SHAPES.get(target)
             orphans = _migrate_slots(shape_def, target_shape, item) if shape_def and target_shape else []
             item["shape"] = target
             item["integrity"] = target_shape["integrity_base"] * item["size"]
+            action_log.log_item_state("deformed", item)
             if orphans:
                 filtered = []
                 for o in orphans:
@@ -268,8 +281,10 @@ def check_integrity(item, eject_target=None):
                 if eject_target is not None:
                     eject_target.extend(filtered)
         else:
+            action_log.log_item_state("pre_shatter", item)
             scrap = shatter(item)
             if scrap is not None and eject_target is not None:
+                action_log.debug(f"shatter scrap added to eject_target, material={scrap['material']} size={scrap['size']}")
                 eject_target.append(scrap)
             break
 

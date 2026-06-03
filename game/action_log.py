@@ -1,7 +1,6 @@
 import os
 import logging
 from logging.handlers import RotatingFileHandler
-from .item import item_label
 from .materials import MATERIALS
 from .shapes import SHAPES
 
@@ -25,6 +24,19 @@ def log(turn, entity_name, action_type, from_pos, to_pos):
     fx, fy = from_pos
     tx, ty = to_pos
     _logger.info("[TURN %d] %s %s (%s,%s) -> (%s,%s)", turn, entity_name, action_type, fx, fy, tx, ty)
+
+
+def debug(msg):
+    _logger.info("[DEBUG] %s", msg)
+
+
+def log_item_state(label, item):
+    shape_name = item.get("shape", "?")
+    shape = SHAPES.get(shape_name)
+    imax = shape["integrity_base"] * item.get("size", 0) if shape else 0
+    _logger.info("[ITEM %s] shape=%s material=%s size=%.4f integrity=%.2f/%d",
+                 label, shape_name, item.get("material", "?"),
+                 item.get("size", 0), item.get("integrity", 0), imax)
 
 
 def dump_materials():
@@ -109,6 +121,7 @@ def dump_pockets_spec():
 
 
 def dump_state(turn, entities):
+    from .item import item_label
     _logger.info("")
     _logger.info("=== TURN %d STATE ===", turn)
     for e in entities:
