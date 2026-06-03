@@ -1513,7 +1513,7 @@ def _draw_backpack_ui(surface, world):
     panel_w = config.INTERNAL_WIDTH // 2 - 4
     panel_x = config.INTERNAL_WIDTH - panel_w - 4
     panel_y = 4
-    panel_h = ih - 34
+    panel_h = ih - 30
     pygame.draw.rect(surface, (30, 30, 40), (panel_x, panel_y, panel_w, panel_h), border_radius=8)
     pygame.draw.rect(surface, (80, 80, 100), (panel_x, panel_y, panel_w, panel_h), 2, border_radius=8)
     _panel_rects["backpack"] = (panel_x, panel_y, panel_w, panel_h)
@@ -1691,7 +1691,7 @@ def _draw_nearby_piles_ui(surface, world, nearby_piles):
     panel_w = config.INTERNAL_WIDTH // 2 - 4
     panel_x = 4
     panel_y = 4
-    panel_h = ih - 34
+    panel_h = ih - 30
 
     pygame.draw.rect(surface, (30, 30, 40), (panel_x, panel_y, panel_w, panel_h), border_radius=8)
     pygame.draw.rect(surface, (80, 80, 100), (panel_x, panel_y, panel_w, panel_h), 2, border_radius=8)
