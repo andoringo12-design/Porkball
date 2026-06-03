@@ -14,6 +14,9 @@ _SHAPE_TO_FILE = {
     "骨头": "shape/bone.png",
     "碎屑": "shape/scrap.png",
     "操作肢体": "anatomy/manipulator.png",
+    "头颅": "anatomy/head.png",
+    "躯干": "anatomy/torso.png",
+    "移动肢体": "anatomy/locomotive.png",
     "消化系统": "anatomy/digestive.png",
     "脑组织": "anatomy/brain.png",
     "层型": "shape/coating.png",
@@ -37,6 +40,9 @@ _OVERLAY_FILES = {
     "缺口砖镀层": "coating/chipped_brick_coating.png",
     "棍型镀层": "coating/stick_coating.png",
     "操作肢体镀层": "coating/manipulator_coating.png",
+    "头颅镀层": "coating/head_coating.png",
+    "躯干镀层": "coating/torso_coating.png",
+    "移动肢体镀层": "coating/locomotive_coating.png",
 }
 
 _MISSING_TEXTURE = None
