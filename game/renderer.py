@@ -675,6 +675,7 @@ def get_inspected_max_scroll():
 
 def route_click(ix, iy):
     """Z-stack 路由。返回 (consumed, action)。"""
+    global _show_nearby
     if _context_menu is not None:
         result = _handle_context_click(ix, iy)
         if result is not None:
@@ -712,11 +713,9 @@ def route_click(ix, iy):
             return (True, ("close_top", _z_stack[-1]))
 
         if panel == "backpack":
-            # 先试按钮（可能在rect外）
             if _nearby_toggle_rect:
                 bx, by, bw, bh = _nearby_toggle_rect
                 if bx <= ix <= bx + bw and by <= iy <= by + bh:
-                    global _show_nearby
                     _show_nearby = not _show_nearby
                     return (True, None)
             for x, y, w, h, item, ctx in _item_hit_zones:
@@ -752,7 +751,6 @@ def route_click(ix, iy):
                 return (True, ("inspect_item", item))
             return (True, None)
 
-    # weight panel 区域（不包含按钮，按钮已在 backpack case 处理）
     if _weight_panel_rect:
         wx, wy, ww, wh = _weight_panel_rect
         if wx <= ix <= wx + ww and wy <= iy <= wy + wh:
