@@ -246,6 +246,9 @@ MIN_SHATTER_SIZE = 0.02
 def shatter(item):
     chipped = round(item["size"] * 0.2, 4)
     item["size"] = round(item["size"] - chipped, 4)
+    shape = SHAPES.get(item["shape"])
+    if shape:
+        item["integrity"] = shape["integrity_base"] * item["size"]
     action_log.log_item_state("shrink", item)
     if chipped >= MIN_SHATTER_SIZE:
         scrap = make_item("碎屑", item["material"], chipped)
