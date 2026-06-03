@@ -1,7 +1,7 @@
 import config
 from . import action_log
 from .pieces import spawn_piece
-from .item import make_item, make_anatomy_part, item_add_tag, item_effective_size, item_has_tag
+from .item import make_item, make_anatomy_part, item_effective_size, item_has_tag
 from .shapes import SHAPES
 from .combat import apply_attack, select_attack_limb
 import random
@@ -379,10 +379,10 @@ class World:
                                 for s in sub:
                                     s["_hidden"] = True
 
-        sword = make_item("剑型", "铜", 2.0)
-        handle = make_item("棍型", "木", 0.4)
-        sword["零件"] = handle
-        self.player.inventory.append(sword)
+        self.player.inventory.clear()
+        bread_longsword = make_item("剑型", "面包", 0.25)
+        bread_longsword["零件"] = make_item("棍型", "木", 0.1)
+        self.player.inventory.append(bread_longsword)
 
         brain = next((p for p in self.player.anatomy if p.get("shape") == "脑组织"), None)
         if brain is not None:
@@ -394,49 +394,11 @@ class World:
             skill2["_hidden"] = True
             brain["知识"].append(skill2)
 
-        wsword = make_item("剑型", "木", 0.3)
-        whandle = make_item("棍型", "木", 0.06)
-        wsword["零件"] = whandle
-        wsword["integrity"] = 5.0
-        self.player.inventory.append(wsword)
-
-        bread_dagger = make_item("剑型", "面包", 0.3)
-        bread_dagger["零件"] = make_item("棍型", "木", 0.06)
-        self.player.inventory.append(bread_dagger)
-
-        bread_longsword = make_item("剑型", "面包", 2.0)
-        bread_longsword["零件"] = make_item("棍型", "木", 0.4)
-        self.player.inventory.append(bread_longsword)
-
-        brick = make_item("锭形", "面包", 1.0)
-        brick["镀层"] = make_item("层型", "棕色面包", 0.1)
-        self.player.inventory.append(brick)
-
-        stick = make_item("棍型", "木", 1.0)
-        stick["镀层"] = make_item("层型", "树皮", 0.1)
-        self.player.inventory.append(stick)
-
-        hand = make_item("操作肢体", "血肉", 1.0)
-        hand["镀层"] = make_item("层型", "皮肤", 0.1)
-        self.player.inventory.append(hand)
-
-        ring = make_item("环形", "铁", 0.05)
         left_hand = limbs[0]
+        ring = make_item("环形", "铁", 0.05)
         left_hand["装备_0"] = ring
         self.player.armor_defense = 1
         self.player.armor_hp = 100
-
-        donut = make_item("环形", "铁", 0.05)
-        donut["_name"] = "甜甜铁圈"
-        item_add_tag(donut, "有机")
-        item_add_tag(donut, "食物", {"营养成分": ["12"]})
-        self.player.inventory.append(donut)
-
-        poem = make_item("板形", "纸", 0.1)
-        poem["_name"] = "诗篇"
-        poem["_written"] = "危楼高百尺，\n手可摘星辰。\n不敢高声语，\n恐惊天上人。"
-        item_add_tag(poem, "文本")
-        self.player.inventory.append(poem)
 
         piles = [
             ((7, 8), [make_item("剑型", "面包", 2.0)]),

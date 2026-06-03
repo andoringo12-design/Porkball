@@ -909,6 +909,8 @@ class Engine:
                     orphans, destroyed = check_damaged_shape(item)
                     scrap = make_item("碎屑", item["material"], bite_size)
                     trough.append(scrap)
+                    if orphans:
+                        self.world.eject_orphans(orphans, item)
                     if destroyed:
                         if item in self.world.player.inventory:
                             self.world.player.inventory.remove(item)
@@ -954,6 +956,8 @@ class Engine:
             old_size = food["size"]
             food["size"] = max(0, food["size"] - reduction)
             orphans, destroyed = check_damaged_shape(food)
+            if orphans:
+                self.world.eject_orphans(orphans, food)
             if destroyed:
                 trough.remove(food)
                 continue
