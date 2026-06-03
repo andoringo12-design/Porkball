@@ -18,8 +18,8 @@ _SHAPE_TO_FILE = {
     "脑组织": "anatomy/brain.png",
     "层型": "shape/coating.png",
     "环形": "shape/ring.png",
-    "恒古法": "skill/恒古法.png",
-    "孤手法": "skill/孤手法.png",
+    "恒古法": "skill/eternal_law.png",
+    "孤手法": "skill/solitary_hand.png",
     "钝剑": "shape/sword.png",
     "断剑": "shape/broken_sword.png",
     "缺口砖": "shape/chipped_brick.png",
@@ -32,9 +32,9 @@ _SHAPE_TO_FILE = {
 
 _OVERLAY_FILES = {
     "剑柄": "coating/sword_handle.png",
-    "断剑零件": "coating/broken_sword_零件.png",
+    "断剑零件": "coating/broken_sword_part.png",
     "锭形镀层": "coating/brick_coating.png",
-    "缺口砖镀层": "coating/chipped_brick_镀层.png",
+    "缺口砖镀层": "coating/chipped_brick_coating.png",
     "棍型镀层": "coating/stick_coating.png",
     "操作肢体镀层": "coating/manipulator_coating.png",
 }
