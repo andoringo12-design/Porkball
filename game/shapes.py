@@ -99,7 +99,7 @@ SHAPES = {
         "name": "操作肢体",
         "tags": {"操作": {}, "装备": {}},
         "deform": None,
-        "damaged_shape": {"target": "残肢", "threshold": 0.8},
+        "damaged_shape": {"target": "操作残肢", "threshold": 0.8},
         "base_damage": 2,
         "penetration_base": 0,
         "integrity_base": 400,
@@ -351,8 +351,8 @@ SHAPES = {
         "integrity_base": 600,
         "slots": {},
     },
-    "残肢": {
-        "name": "残肢",
+    "操作残肢": {
+        "name": "操作残肢",
         "tags": {"装备": {}},
         "deform": None,
         "damaged_shape": {"target": "碎屑", "threshold": 0.2},
@@ -373,7 +373,7 @@ SHAPES = {
         "name": "移动肢体",
         "tags": {},
         "deform": None,
-        "damaged_shape": {"target": "碎腿", "threshold": 0.8},
+        "damaged_shape": {"target": "移动残肢", "threshold": 0.8},
         "base_damage": 2,
         "penetration_base": 0,
         "integrity_base": 400,
@@ -405,7 +405,7 @@ SHAPES = {
         "name": "头颅",
         "tags": {},
         "deform": None,
-        "damaged_shape": {"target": "碎头", "threshold": 0.8},
+        "damaged_shape": {"target": "破损头颅", "threshold": 0.8},
         "base_damage": 2,
         "penetration_base": 0,
         "integrity_base": 400,
@@ -434,7 +434,7 @@ SHAPES = {
         "name": "躯干",
         "tags": {},
         "deform": None,
-        "damaged_shape": {"target": "碎躯", "threshold": 0.8},
+        "damaged_shape": {"target": "破损躯干", "threshold": 0.8},
         "base_damage": 2,
         "penetration_base": 0,
         "integrity_base": 400,
@@ -459,8 +459,8 @@ SHAPES = {
             },
         },
     },
-    "碎腿": {
-        "name": "碎腿",
+    "移动残肢": {
+        "name": "移动残肢",
         "tags": {},
         "deform": None,
         "damaged_shape": {"target": "碎屑", "threshold": 0.2},
@@ -469,8 +469,8 @@ SHAPES = {
         "integrity_base": 400,
         "slots": {},
     },
-    "碎头": {
-        "name": "碎头",
+    "破损头颅": {
+        "name": "破损头颅",
         "tags": {},
         "deform": None,
         "damaged_shape": {"target": "碎屑", "threshold": 0.2},
@@ -479,8 +479,8 @@ SHAPES = {
         "integrity_base": 400,
         "slots": {},
     },
-    "碎躯": {
-        "name": "碎躯",
+    "破损躯干": {
+        "name": "破损躯干",
         "tags": {},
         "deform": None,
         "damaged_shape": {"target": "碎屑", "threshold": 0.2},

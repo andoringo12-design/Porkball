@@ -29,10 +29,10 @@ _SHAPE_TO_FILE = {
     "缺口环": "shape/chipped_ring.png",
     "碎片": "shape/shard.png",
     "断骨": "shape/broken_bone.png",
-    "残肢": "anatomy/manipulator.png",
-    "碎腿": "shape/scrap.png",
-    "碎头": "shape/scrap.png",
-    "碎躯": "shape/scrap.png",
+    "操作残肢": "anatomy/manipulator.png",
+    "移动残肢": "shape/scrap.png",
+    "破损头颅": "shape/scrap.png",
+    "破损躯干": "shape/scrap.png",
     "碎渣": "shape/scrap.png",
 }
 
