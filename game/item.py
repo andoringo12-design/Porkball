@@ -174,6 +174,10 @@ def apply_wear(item, strength, armor_defense, pre_pen, eject_target=None):
         action_log.log_item_state("wear_zero", item)
         item["integrity"] = 0
         check_integrity(item, eject_target)
+        damage_orphans, _ = check_damaged_shape(item)
+        if damage_orphans and eject_target is not None:
+            action_log.debug(f"damaged_shape: {item['shape']} orphans={len(damage_orphans)}")
+            eject_target.extend(damage_orphans)
         return
     base_wear = max(0, (strength + min(strength, max(0, armor_defense - pre_pen)) - hard) / tough) if tough > 0 else 999999
     action_log.log_item_state("wear_before", item)
@@ -193,6 +197,10 @@ def apply_wear(item, strength, armor_defense, pre_pen, eject_target=None):
     item["integrity"] = max(0, item.get("integrity", 0) - base_wear)
     action_log.log_item_state("wear_after", item)
     check_integrity(item, eject_target)
+    damage_orphans, _ = check_damaged_shape(item)
+    if damage_orphans and eject_target is not None:
+        action_log.debug(f"damaged_shape: {item['shape']} orphans={len(damage_orphans)}")
+        eject_target.extend(damage_orphans)
 
 
 def _migrate_slots(old_shape, new_shape, item):
