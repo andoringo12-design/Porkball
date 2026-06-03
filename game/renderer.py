@@ -1755,15 +1755,15 @@ def _draw_weight_panel(surface, world):
 
     weight = total_carry_weight(world.player)
     max_weight = world.player.strength * 2
-    weight_text = font.render(f"负重: {weight:.3f} / {max_weight:.3f}", False, (200, 200, 220))
+    weight_text = font.render(f"负重: {weight:.3f} / {max_weight:.3f}", False, (220, 220, 240))
 
-    panel_w = weight_text.get_width() + 24
+    panel_w = iw - 8
     panel_h = 28
-    panel_x = (iw - panel_w) // 2
+    panel_x = 4
     panel_y = ih - panel_h - 6
 
-    pygame.draw.rect(surface, (35, 35, 48), (panel_x, panel_y, panel_w, panel_h), border_radius=6)
-    pygame.draw.rect(surface, (100, 100, 130), (panel_x, panel_y, panel_w, panel_h), 1, border_radius=6)
+    pygame.draw.rect(surface, (30, 30, 40), (panel_x, panel_y, panel_w, panel_h), border_radius=8)
+    pygame.draw.rect(surface, (80, 80, 100), (panel_x, panel_y, panel_w, panel_h), 2, border_radius=8)
 
     tx = panel_x + (panel_w - weight_text.get_width()) // 2
     ty = panel_y + (panel_h - weight_text.get_height()) // 2
