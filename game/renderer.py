@@ -35,6 +35,7 @@ _backpack_scroll_y = 0
 _backpack_show_hidden = False
 _show_nearby = True
 _nearby_toggle_rect = None
+_weight_panel_rect = None
 _inspected_panel_rect = None
 _context_menu = None
 _backpack_collapsed = set()
@@ -749,6 +750,12 @@ def route_click(ix, iy):
             item, ctx = get_item_at(ix, iy)
             if ctx == "info_panel" and item:
                 return (True, ("inspect_item", item))
+            return (True, None)
+
+    global _weight_panel_rect
+    if _weight_panel_rect:
+        wx, wy, ww, wh = _weight_panel_rect
+        if wx <= ix <= wx + ww and wy <= iy <= wy + wh:
             return (True, None)
 
     if _z_stack:
@@ -1762,16 +1769,17 @@ def _draw_weight_panel(surface, world):
     iw = config.INTERNAL_WIDTH
     ih = config.INTERNAL_HEIGHT
 
-    global _nearby_toggle_rect
+    global _nearby_toggle_rect, _weight_panel_rect
 
     weight = total_carry_weight(world.player)
     max_weight = world.player.strength * 2
     weight_text = font.render(f"负重: {weight:.3f} / {max_weight:.3f}", False, (220, 220, 240))
 
-    panel_w = iw - 8
+    panel_w = iw - 8 - 24
     panel_h = 22
-    panel_x = 4
+    panel_x = 4 + 24
     panel_y = ih - panel_h - 4
+    _weight_panel_rect = (4, panel_y, iw - 8, panel_h)
 
     pygame.draw.rect(surface, (30, 30, 40), (panel_x, panel_y, panel_w, panel_h), border_radius=8)
     pygame.draw.rect(surface, (80, 80, 100), (panel_x, panel_y, panel_w, panel_h), 2, border_radius=8)
@@ -1781,7 +1789,7 @@ def _draw_weight_panel(surface, world):
     surface.blit(weight_text, (tx, ty))
 
     btn_size = 22
-    btn_x = panel_x + 2
+    btn_x = 6
     btn_y = panel_y + (panel_h - btn_size) // 2
     _nearby_toggle_rect = (btn_x, btn_y, btn_size, btn_size)
 
