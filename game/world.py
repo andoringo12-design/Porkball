@@ -520,7 +520,10 @@ class World:
                 limb = select_attack_limb(piece)
             if limb:
                 weapon = limb.get("持物") or limb
-                apply_attack(weapon, piece, target)
+                result = apply_attack(weapon, piece, target)
+                orphans = result.get("orphans", [])
+                if orphans:
+                    self.eject_orphans(orphans, weapon)
                 target.hit_by = piece
             if piece not in paths:
                 paths[piece] = [(bx, by)]

@@ -20,7 +20,8 @@ def select_attack_limb(attacker):
 def apply_attack(weapon, attacker, defender):
     action_log.debug(f"COMBAT: {attacker.name}({attacker.x},{attacker.y}) -> {defender.name}({defender.x},{defender.y}) weapon={item_label(weapon)} str={attacker.strength}")
     pre_pen = get_penetration(weapon)
-    apply_wear(weapon, attacker.strength, defender.armor_defense, pre_pen, eject_target=attacker.inventory)
+    orphans = []
+    apply_wear(weapon, attacker.strength, defender.armor_defense, pre_pen, eject_target=orphans)
 
     post_pen = get_penetration(weapon)
     dmg = item_damage(weapon)
@@ -54,4 +55,5 @@ def apply_attack(weapon, attacker, defender):
         "blocked": blocked,
         "absorbed": actual_absorbed,
         "hp_damage": max(0, hp_dmg),
+        "orphans": orphans,
     }
