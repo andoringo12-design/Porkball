@@ -67,11 +67,16 @@ def push_panel(name):
     if name in _z_stack:
         _z_stack.remove(name)
     _z_stack.append(name)
+    if name == "backpack" and "weight" not in _z_stack:
+        _z_stack.append("weight")
 
 
 def pop_panel(name):
     if name in _z_stack:
         idx = _z_stack.index(name)
+        del _z_stack[idx:]
+    if name == "backpack" and "weight" in _z_stack:
+        idx = _z_stack.index("weight")
         del _z_stack[idx:]
 
 
@@ -675,6 +680,7 @@ def get_inspected_max_scroll():
 
 def route_click(ix, iy):
     """Z-stack 路由。返回 (consumed, action)。"""
+    global _show_nearby
     if _context_menu is not None:
         result = _handle_context_click(ix, iy)
         if result is not None:
@@ -698,13 +704,6 @@ def route_click(ix, iy):
             close_confirm_dialog()
             return (True, "cancel")
         return (True, None)
-
-    global _show_nearby
-    if _nearby_toggle_rect:
-        bx, by, bw, bh = _nearby_toggle_rect
-        if bx <= ix <= bx + bw and by <= iy <= by + bh:
-            _show_nearby = not _show_nearby
-            return (True, None)
 
     for panel in reversed(_z_stack):
         rect = _panel_rects.get(panel)
@@ -752,10 +751,11 @@ def route_click(ix, iy):
                 return (True, ("inspect_item", item))
             return (True, None)
 
-    global _weight_panel_rect
-    if _weight_panel_rect:
-        wx, wy, ww, wh = _weight_panel_rect
-        if wx <= ix <= wx + ww and wy <= iy <= wy + wh:
+        elif panel == "weight":
+            if _nearby_toggle_rect:
+                bx, by, bw, bh = _nearby_toggle_rect
+                if bx <= ix <= bx + bw and by <= iy <= by + bh:
+                    _show_nearby = not _show_nearby
             return (True, None)
 
     if _z_stack:
@@ -1792,6 +1792,8 @@ def _draw_weight_panel(surface, world):
     btn_x = 6
     btn_y = panel_y + (panel_h - btn_size) // 2
     _nearby_toggle_rect = (btn_x, btn_y, btn_size, btn_size)
+
+    _panel_rects["weight"] = _weight_panel_rect
 
     btn_color = (60, 60, 85) if _show_nearby else (45, 45, 60)
     pygame.draw.rect(surface, btn_color, (btn_x, btn_y, btn_size, btn_size), border_radius=4)
