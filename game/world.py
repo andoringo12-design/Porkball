@@ -1,7 +1,7 @@
 import config
 from . import action_log
 from .pieces import spawn_piece
-from .item import make_item, make_anatomy_part, item_add_tag, item_effective_size
+from .item import make_item, make_anatomy_part, item_add_tag, item_effective_size, item_has_tag
 from .shapes import SHAPES
 from .combat import apply_attack, select_attack_limb
 import random
@@ -108,15 +108,18 @@ class World:
                 return
 
     def eject_orphans(self, orphans, item):
+        survivors = [o for o in orphans if not item_has_tag(o, "镀层易碎")]
+        if not survivors:
+            return
         for entity in self.entities:
             if self._find_item_in_inventory_tree(item, entity.inventory):
-                entity.inventory.extend(orphans)
+                entity.inventory.extend(survivors)
                 return
             if self._find_item_in_anatomy_tree(item, entity.anatomy):
-                for o in orphans:
+                for o in survivors:
                     self.drop_item(entity.x, entity.y, o)
                 return
-        for o in orphans:
+        for o in survivors:
             self.drop_item(self.player.x, self.player.y, o)
 
     def _find_item_in_inventory_tree(self, item, container):
