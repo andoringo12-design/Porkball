@@ -1202,12 +1202,13 @@ def draw(surface, world, animator=None, player_path=None, knowledge_items=None, 
         if panel == "backpack":
             _draw_backpack_ui(surface, world)
             if nearby_piles:
-                _draw_nearby_piles_ui(surface, nearby_piles)
+                _draw_nearby_piles_ui(surface, world, nearby_piles)
                 _draw_toggle_pane(surface)
                 rect = _panel_rects.get("backpack")
                 if rect:
                     px, py, pw, ph = rect
                     _panel_rects["backpack"] = (4, py, pw + (px - 4), ph)
+            _draw_weight_panel(surface, world)
         elif panel == "skill":
             _draw_skill_panel(surface, skill_item)
         elif panel == "knowledge":
@@ -1512,7 +1513,7 @@ def _draw_backpack_ui(surface, world):
     panel_w = config.INTERNAL_WIDTH // 2 - 4
     panel_x = config.INTERNAL_WIDTH - panel_w - 4
     panel_y = 4
-    panel_h = ih - 8 - 12
+    panel_h = ih - 8
     pygame.draw.rect(surface, (30, 30, 40), (panel_x, panel_y, panel_w, panel_h), border_radius=8)
     pygame.draw.rect(surface, (80, 80, 100), (panel_x, panel_y, panel_w, panel_h), 2, border_radius=8)
     _panel_rects["backpack"] = (panel_x, panel_y, panel_w, panel_h)
@@ -1520,11 +1521,10 @@ def _draw_backpack_ui(surface, world):
     title = font.render("背包", False, (220, 220, 240))
     surface.blit(title, (panel_x + panel_w - 8 - title.get_width(), panel_y + 10))
 
-    # ── 顶部居中隐藏切换小窗 ──
     _draw_toggle_pane(surface)
 
     list_y = panel_y + 36
-    list_h = panel_h - 42 - 24
+    list_h = panel_h - 42
     max_text_w = panel_w - 16
 
     rows = []
@@ -1681,21 +1681,8 @@ def _draw_backpack_ui(surface, world):
         pygame.draw.rect(surface, (60, 60, 70), (bar_x, list_y, bar_w, list_h), border_radius=3)
         pygame.draw.rect(surface, (140, 140, 160), (bar_x, bar_y, bar_w, bar_h), border_radius=3)
 
-    weight = total_carry_weight(world.player)
-    max_weight = world.player.strength * 2
-    weight_text = font.render(f"负重: {weight:.3f} / {max_weight:.3f}", False, (200, 200, 220))
-    box_h = 22
-    box_y = panel_y + panel_h - box_h - 6
-    box_x = panel_x + 6
-    box_w = panel_w - 12
-    pygame.draw.rect(surface, (50, 50, 65), (box_x, box_y, box_w, box_h), border_radius=4)
-    pygame.draw.rect(surface, (100, 100, 130), (box_x, box_y, box_w, box_h), 1, border_radius=4)
-    tx = box_x + (box_w - weight_text.get_width()) // 2
-    ty = box_y + (box_h - weight_text.get_height()) // 2
-    surface.blit(weight_text, (tx, ty))
 
-
-def _draw_nearby_piles_ui(surface, nearby_piles):
+def _draw_nearby_piles_ui(surface, world, nearby_piles):
     font = _get_font()
     iw = config.INTERNAL_WIDTH
     ih = config.INTERNAL_HEIGHT
@@ -1704,7 +1691,7 @@ def _draw_nearby_piles_ui(surface, nearby_piles):
     panel_w = config.INTERNAL_WIDTH // 2 - 4
     panel_x = 4
     panel_y = 4
-    panel_h = ih - 8 - 12
+    panel_h = ih - 8
 
     pygame.draw.rect(surface, (30, 30, 40), (panel_x, panel_y, panel_w, panel_h), border_radius=8)
     pygame.draw.rect(surface, (80, 80, 100), (panel_x, panel_y, panel_w, panel_h), 2, border_radius=8)
@@ -1759,6 +1746,28 @@ def _draw_nearby_piles_ui(surface, nearby_piles):
         cy += line_h
 
     surface.set_clip(old_clip)
+
+
+def _draw_weight_panel(surface, world):
+    font = _get_font()
+    iw = config.INTERNAL_WIDTH
+    ih = config.INTERNAL_HEIGHT
+
+    weight = total_carry_weight(world.player)
+    max_weight = world.player.strength * 2
+    weight_text = font.render(f"负重: {weight:.3f} / {max_weight:.3f}", False, (200, 200, 220))
+
+    panel_w = weight_text.get_width() + 24
+    panel_h = 28
+    panel_x = (iw - panel_w) // 2
+    panel_y = ih - panel_h - 6
+
+    pygame.draw.rect(surface, (35, 35, 48), (panel_x, panel_y, panel_w, panel_h), border_radius=6)
+    pygame.draw.rect(surface, (100, 100, 130), (panel_x, panel_y, panel_w, panel_h), 1, border_radius=6)
+
+    tx = panel_x + (panel_w - weight_text.get_width()) // 2
+    ty = panel_y + (panel_h - weight_text.get_height()) // 2
+    surface.blit(weight_text, (tx, ty))
 
 
 def _draw_giant_cells(surface, world, animator, ox, oy, ts, iw, ih):
