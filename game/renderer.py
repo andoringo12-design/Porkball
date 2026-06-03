@@ -1758,9 +1758,9 @@ def _draw_weight_panel(surface, world):
     weight_text = font.render(f"负重: {weight:.3f} / {max_weight:.3f}", False, (220, 220, 240))
 
     panel_w = iw - 8
-    panel_h = 28
+    panel_h = 22
     panel_x = 4
-    panel_y = ih - panel_h - 6
+    panel_y = ih - panel_h - 4
 
     pygame.draw.rect(surface, (30, 30, 40), (panel_x, panel_y, panel_w, panel_h), border_radius=8)
     pygame.draw.rect(surface, (80, 80, 100), (panel_x, panel_y, panel_w, panel_h), 2, border_radius=8)
