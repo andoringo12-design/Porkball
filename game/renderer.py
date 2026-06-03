@@ -33,6 +33,8 @@ _item_hit_zones = []
 _inspected_scroll_y = 0
 _backpack_scroll_y = 0
 _backpack_show_hidden = False
+_show_nearby = True
+_nearby_toggle_rect = None
 _inspected_panel_rect = None
 _context_menu = None
 _backpack_collapsed = set()
@@ -696,6 +698,13 @@ def route_click(ix, iy):
             return (True, "cancel")
         return (True, None)
 
+    global _show_nearby
+    if _nearby_toggle_rect:
+        bx, by, bw, bh = _nearby_toggle_rect
+        if bx <= ix <= bx + bw and by <= iy <= by + bh:
+            _show_nearby = not _show_nearby
+            return (True, None)
+
     for panel in reversed(_z_stack):
         rect = _panel_rects.get(panel)
         if rect is None:
@@ -1201,7 +1210,7 @@ def draw(surface, world, animator=None, player_path=None, knowledge_items=None, 
     for panel in _z_stack:
         if panel == "backpack":
             _draw_backpack_ui(surface, world)
-            if nearby_piles:
+            if _show_nearby and nearby_piles:
                 _draw_nearby_piles_ui(surface, world, nearby_piles)
                 _draw_toggle_pane(surface)
                 rect = _panel_rects.get("backpack")
@@ -1753,6 +1762,8 @@ def _draw_weight_panel(surface, world):
     iw = config.INTERNAL_WIDTH
     ih = config.INTERNAL_HEIGHT
 
+    global _nearby_toggle_rect
+
     weight = total_carry_weight(world.player)
     max_weight = world.player.strength * 2
     weight_text = font.render(f"负重: {weight:.3f} / {max_weight:.3f}", False, (220, 220, 240))
@@ -1768,6 +1779,21 @@ def _draw_weight_panel(surface, world):
     tx = panel_x + (panel_w - weight_text.get_width()) // 2
     ty = panel_y + (panel_h - weight_text.get_height()) // 2
     surface.blit(weight_text, (tx, ty))
+
+    btn_size = 22
+    btn_x = panel_x + 2
+    btn_y = panel_y + (panel_h - btn_size) // 2
+    _nearby_toggle_rect = (btn_x, btn_y, btn_size, btn_size)
+
+    btn_color = (60, 60, 85) if _show_nearby else (45, 45, 60)
+    pygame.draw.rect(surface, btn_color, (btn_x, btn_y, btn_size, btn_size), border_radius=4)
+    pygame.draw.rect(surface, (100, 100, 130), (btn_x, btn_y, btn_size, btn_size), 1, border_radius=4)
+
+    arrow = "◄" if _show_nearby else "►"
+    arrow_render = font.render(arrow, False, (180, 180, 200))
+    ax = btn_x + (btn_size - arrow_render.get_width()) // 2
+    ay = btn_y + (btn_size - arrow_render.get_height()) // 2
+    surface.blit(arrow_render, (ax, ay))
 
 
 def _draw_giant_cells(surface, world, animator, ox, oy, ts, iw, ih):
