@@ -1,0 +1,21 @@
+Traceback (most recent call last):
+  File "C:\Users\Administrator\Desktop\项目\Porkball分支\main.py", line 16, in <module>
+    main()
+  File "C:\Users\Administrator\Desktop\项目\Porkball分支\main.py", line 10, in main
+    engine.run()
+  File "C:\Users\Administrator\Desktop\项目\Porkball分支\game\engine.py", line 993, in run
+    self.handle_events()
+  File "C:\Users\Administrator\Desktop\项目\Porkball分支\game\engine.py", line 342, in handle_events
+    self._advance_step_cycle()
+  File "C:\Users\Administrator\Desktop\项目\Porkball分支\game\engine.py", line 534, in _advance_step_cycle
+    all_paths = self.world.resolve_step_cycle(settle_callback=self._settle_entity)
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Administrator\Desktop\项目\Porkball分支\game\world.py", line 415, in resolve_step_cycle
+    self._execute_action(self.player, all_paths)
+  File "C:\Users\Administrator\Desktop\项目\Porkball分支\game\world.py", line 467, in _execute_action
+    action = piece.behavior.get_action(piece, self)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Administrator\Desktop\项目\Porkball分支\game\behavior.py", line 144, in get_action
+    return self.queue.popleft() if self.queue else None
+           ^^^^^^^^^^^^^^^^^^
+AttributeError: 'list' object has no attribute 'popleft'
