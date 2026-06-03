@@ -1112,7 +1112,12 @@ def draw(surface, world, animator=None, player_path=None, knowledge_items=None, 
     font = _get_font()
 
     if player_path:
-        _draw_path_line(surface, player_path, ox, oy, ts)
+        if animator and not animator.is_done() and world.player in animator.paths:
+            vx, vy = animator.get_visual_pos(world.player)
+            ppos_pixel = (vx, vy)
+        else:
+            ppos_pixel = None
+        _draw_path_line(surface, player_path, ox, oy, ts, player_pixel=ppos_pixel)
 
     _draw_giant_cells(surface, world, animator, ox, oy, ts, iw, ih)
 
@@ -1236,10 +1241,14 @@ def _wrap_text(font, text, max_width):
     return lines
 
 
-def _draw_path_line(surface, path, ox, oy, ts):
+def _draw_path_line(surface, path, ox, oy, ts, player_pixel=None):
     if len(path) < 2:
         return
     points = []
+    if player_pixel:
+        px = player_pixel[0] - ox + ts // 2
+        py = player_pixel[1] - oy + ts // 2
+        points.append((px, py))
     for gx, gy in path:
         px = gx * ts - ox + ts // 2
         py = gy * ts - oy + ts // 2

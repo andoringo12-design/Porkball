@@ -77,6 +77,13 @@ class Engine:
                     self._advance_step_cycle(force=True)
                 continue
 
+            if event.type == pygame.KEYDOWN and event.key in ARROW_KEYS:
+                if self.waiting_for_input and not renderer.is_input_active():
+                    dx, dy = ARROW_KEYS[event.key]
+                    self.player_path = []
+                    self._player_step(dx, dy)
+                continue
+
             if event.type == pygame.MOUSEMOTION:
                 ix = event.pos[0] // config.SCALE
                 iy = event.pos[1] // config.SCALE
@@ -331,15 +338,20 @@ class Engine:
                         tx, ty = self._press_tile
                         p = self.world.player
                         if (tx, ty) != (p.x, p.y):
-                            path = bfs_path((p.x, p.y), (tx, ty), self.world, p)
-                            if path:
-                                self.player_path = self._compute_path_abs(p, path)
-                                self._last_progress_time = pygame.time.get_ticks()
-                                self._last_progress_turn = self.world.turn
-                                self._last_progress_pos = (p.x, p.y)
-                                self._advance_step_cycle()
-                            else:
+                            dx, dy = tx - p.x, ty - p.y
+                            if abs(dx) <= 1 and abs(dy) <= 1:
                                 self.player_path = []
+                                self._player_step(dx, dy)
+                            else:
+                                path = bfs_path((p.x, p.y), (tx, ty), self.world, p)
+                                if path:
+                                    self.player_path = self._compute_path_abs(p, path)
+                                    self._last_progress_time = pygame.time.get_ticks()
+                                    self._last_progress_turn = self.world.turn
+                                    self._last_progress_pos = (p.x, p.y)
+                                    self._advance_step_cycle()
+                                else:
+                                    self.player_path = []
                         else:
                             self._pending_wait = True
                             self._advance_step_cycle(force=True)
@@ -531,6 +543,10 @@ class Engine:
             return
         tx, ty = self.player_path[0]
         dx, dy = tx - p.x, ty - p.y
+        self._player_step(dx, dy)
+
+    def _player_step(self, dx, dy):
+        p = self.world.player
         p.behavior.queue.clear()
         p.behavior.queue.append((dx, dy))
 

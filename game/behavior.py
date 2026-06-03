@@ -6,6 +6,10 @@ def bfs_path(start, goal, world, piece, max_dist=30):
     if start == goal:
         return []
 
+    dx, dy = goal[0] - start[0], goal[1] - start[1]
+    if abs(dx) <= 1 and abs(dy) <= 1:
+        return [(dx, dy)]
+
     dirs = config.DIRS_8
     is_giant = piece.body_size > config.SLOT_CAPACITY
     old_x, old_y = piece.x, piece.y
