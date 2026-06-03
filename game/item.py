@@ -257,6 +257,7 @@ def check_integrity(item, eject_target=None):
             target_shape = SHAPES.get(target)
             orphans = _migrate_slots(shape_def, target_shape, item) if shape_def and target_shape else []
             item["shape"] = target
+            item["integrity"] = target_shape["integrity_base"] * item["size"]
             if orphans:
                 filtered = []
                 for o in orphans:
