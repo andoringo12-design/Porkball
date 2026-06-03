@@ -1512,7 +1512,7 @@ def _draw_backpack_ui(surface, world):
     panel_w = config.INTERNAL_WIDTH // 2 - 4
     panel_x = config.INTERNAL_WIDTH - panel_w - 4
     panel_y = 4
-    panel_h = ih - 8
+    panel_h = ih - 8 - 12
     pygame.draw.rect(surface, (30, 30, 40), (panel_x, panel_y, panel_w, panel_h), border_radius=8)
     pygame.draw.rect(surface, (80, 80, 100), (panel_x, panel_y, panel_w, panel_h), 2, border_radius=8)
     _panel_rects["backpack"] = (panel_x, panel_y, panel_w, panel_h)
@@ -1524,7 +1524,7 @@ def _draw_backpack_ui(surface, world):
     _draw_toggle_pane(surface)
 
     list_y = panel_y + 36
-    list_h = panel_h - 42
+    list_h = panel_h - 42 - 24
     max_text_w = panel_w - 16
 
     rows = []
@@ -1683,10 +1683,16 @@ def _draw_backpack_ui(surface, world):
 
     weight = total_carry_weight(world.player)
     max_weight = world.player.strength * 2
-    weight_text = font.render(f"负重: {weight:.3f} / {max_weight:.3f}", False, (160, 160, 180))
-    wx = panel_x + panel_w - 8 - weight_text.get_width()
-    wy = panel_y + panel_h - 8 - weight_text.get_height()
-    surface.blit(weight_text, (wx, wy))
+    weight_text = font.render(f"负重: {weight:.3f} / {max_weight:.3f}", False, (200, 200, 220))
+    box_h = 22
+    box_y = panel_y + panel_h - box_h - 6
+    box_x = panel_x + 6
+    box_w = panel_w - 12
+    pygame.draw.rect(surface, (50, 50, 65), (box_x, box_y, box_w, box_h), border_radius=4)
+    pygame.draw.rect(surface, (100, 100, 130), (box_x, box_y, box_w, box_h), 1, border_radius=4)
+    tx = box_x + (box_w - weight_text.get_width()) // 2
+    ty = box_y + (box_h - weight_text.get_height()) // 2
+    surface.blit(weight_text, (tx, ty))
 
 
 def _draw_nearby_piles_ui(surface, nearby_piles):
@@ -1698,7 +1704,7 @@ def _draw_nearby_piles_ui(surface, nearby_piles):
     panel_w = config.INTERNAL_WIDTH // 2 - 4
     panel_x = 4
     panel_y = 4
-    panel_h = ih - 8
+    panel_h = ih - 8 - 12
 
     pygame.draw.rect(surface, (30, 30, 40), (panel_x, panel_y, panel_w, panel_h), border_radius=8)
     pygame.draw.rect(surface, (80, 80, 100), (panel_x, panel_y, panel_w, panel_h), 2, border_radius=8)
