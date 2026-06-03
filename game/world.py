@@ -462,6 +462,8 @@ class World:
         if piece.behavior is None:
             return False
 
+        piece.hit_by = None
+
         action = piece.behavior.get_action(piece, self)
         if action is None:
             piece.spend_energy()
@@ -494,6 +496,7 @@ class World:
             if limb:
                 weapon = limb.get("持物") or limb
                 apply_attack(weapon, piece, target)
+                target.hit_by = piece
             if piece not in paths:
                 paths[piece] = [(bx, by)]
             mx = bx + dx * 0.5

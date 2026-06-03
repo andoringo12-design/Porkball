@@ -6,9 +6,8 @@ def bfs_path(start, goal, world, piece, max_dist=30):
     if start == goal:
         return []
 
-    use_8dir = piece.body_size < 4
+    dirs = config.DIRS_8
     is_giant = piece.body_size > config.SLOT_CAPACITY
-    dirs = config.DIRS_8 if use_8dir else config.DIRS_4
     old_x, old_y = piece.x, piece.y
 
     goal_walkable = world.is_walkable(goal[0], goal[1], piece) if not is_giant else True

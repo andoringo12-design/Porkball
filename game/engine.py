@@ -333,9 +333,7 @@ class Engine:
                         if (tx, ty) != (p.x, p.y):
                             path = bfs_path((p.x, p.y), (tx, ty), self.world, p)
                             if path:
-                                p.behavior.queue.clear()
-                                p.behavior.queue.extend(path)
-                                self.player_path = self._compute_path_abs(p, path)
+                                self.player_path = self._compute_path_abs(p, path)[1:]
                                 self._last_progress_time = pygame.time.get_ticks()
                                 self._last_progress_turn = self.world.turn
                                 self._last_progress_pos = (p.x, p.y)
@@ -489,7 +487,7 @@ class Engine:
         print(f"[DEBUG] 第{w.turn}回合已记录")
 
     def _replace_queue_with_pending(self):
-        """检查缓冲点击 → 替换当前路径为从当前位置到新目标的新路径。返回 True 表示路径被替换。"""
+        """检查缓冲点击 → 存储新路径到 player_path。返回 True 表示路径被替换。"""
         if self._pending_click_tile is None:
             return False
         tx, ty = self._pending_click_tile
@@ -499,9 +497,7 @@ class Engine:
             return False
         path = bfs_path((p.x, p.y), (tx, ty), self.world, p)
         if path:
-            p.behavior.queue.clear()
-            p.behavior.queue.extend(path)
-            self.player_path = self._compute_path_abs(p, path)
+            self.player_path = self._compute_path_abs(p, path)[1:]
             self._last_progress_time = pygame.time.get_ticks()
             self._last_progress_turn = self.world.turn
             self._last_progress_pos = (p.x, p.y)
@@ -515,6 +511,13 @@ class Engine:
         p = self.world.player
 
         self._replace_queue_with_pending()
+
+        if (not p.behavior or not p.behavior.queue) and self.player_path:
+            if p.hit_by is not None:
+                p.hit_by = None
+                self.player_path = []
+            else:
+                self._fill_step_from_path()
 
         if not p.behavior or not p.behavior.queue:
             if not force:
@@ -535,13 +538,25 @@ class Engine:
             self._digest_all()
             self._advance_step_cycle()
 
+    def _fill_step_from_path(self):
+        p = self.world.player
+        if not self.player_path:
+            return False
+        tx, ty = self.player_path.pop(0)
+        dx = tx - p.x
+        dy = ty - p.y
+        if dx == 0 and dy == 0:
+            return self._fill_step_from_path()
+        p.behavior.queue.clear()
+        p.behavior.queue.append((dx, dy))
+        return True
+
     def _finish_step_cycle(self):
         p = self.world.player
         self._digest_all()
         if p.behavior and not p.behavior.queue:
             p.energy = 0
         self.waiting_for_input = True
-        self.player_path = []
 
         if self._pending_context_command:
             cmd, item, ctx = self._pending_context_command

@@ -34,6 +34,7 @@ class Piece:
         self.nutrition_max = 0
         self.faction = "中立"
         self.damage_floats = []
+        self.hit_by = None
 
         raw = f"{name}_{time.time_ns()}"
         tag = hashlib.md5(raw.encode()).hexdigest()[:6]
