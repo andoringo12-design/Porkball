@@ -233,25 +233,44 @@ def _migrate_slots(old_shape, new_shape, item):
     return orphans
 
 
+MIN_SHATTER_SIZE = 0.02
+
+
+def shatter(item):
+    chipped = round(item["size"] * 0.2, 4)
+    item["size"] = round(item["size"] - chipped, 4)
+    if chipped >= MIN_SHATTER_SIZE:
+        return make_item("碎屑", item["material"], chipped)
+    return None
+
+
 def check_integrity(item, eject_target=None):
     while True:
         shape_def = SHAPES.get(item["shape"])
-        deform = shape_def.get("deform") if shape_def else None
-        target = deform["target"] if deform else "碎屑"
-        if not (item.get("integrity", 0) <= 0 and item["shape"] != target):
+        if not (item.get("integrity", 0) <= 0):
             break
-        target_shape = SHAPES.get(target)
-        orphans = _migrate_slots(shape_def, target_shape, item) if shape_def and target_shape else []
-        item["shape"] = target
-        if orphans:
-            filtered = []
-            for o in orphans:
-                if item_has_tag(o, "镀层易碎"):
-                    o["integrity"] = 0
-                    check_integrity(o)
-                filtered.append(o)
-            if eject_target is not None:
-                eject_target.extend(filtered)
+        deform = shape_def.get("deform") if shape_def else None
+        if deform:
+            target = deform["target"]
+            if item["shape"] == target:
+                break
+            target_shape = SHAPES.get(target)
+            orphans = _migrate_slots(shape_def, target_shape, item) if shape_def and target_shape else []
+            item["shape"] = target
+            if orphans:
+                filtered = []
+                for o in orphans:
+                    if item_has_tag(o, "镀层易碎"):
+                        o["integrity"] = 0
+                        check_integrity(o)
+                    filtered.append(o)
+                if eject_target is not None:
+                    eject_target.extend(filtered)
+        else:
+            scrap = shatter(item)
+            if scrap is not None and eject_target is not None:
+                eject_target.append(scrap)
+            break
 
 
 def organ_scale(part):
