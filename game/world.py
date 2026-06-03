@@ -107,6 +107,63 @@ class World:
                         self.map_data[y][x] = config.TILE_FLOOR
                 return
 
+    def eject_orphans(self, orphans, item):
+        for entity in self.entities:
+            if self._find_item_in_inventory_tree(item, entity.inventory):
+                entity.inventory.extend(orphans)
+                return
+            if self._find_item_in_anatomy_tree(item, entity.anatomy):
+                for o in orphans:
+                    self.drop_item(entity.x, entity.y, o)
+                return
+        for o in orphans:
+            self.drop_item(self.player.x, self.player.y, o)
+
+    def _find_item_in_inventory_tree(self, item, container):
+        if not isinstance(container, list):
+            return False
+        if item in container:
+            return True
+        for sub in container:
+            if self._search_item_slots(item, sub):
+                return True
+        return False
+
+    def _find_item_in_anatomy_tree(self, item, anatomy):
+        for part in anatomy:
+            shape = SHAPES.get(part.get("shape"))
+            if not shape:
+                continue
+            for sn, sd in shape.get("slots", {}).items():
+                sub = part.get(sn)
+                if sub is None:
+                    continue
+                max_it = sd.get("max_items")
+                subs = [sub] if max_it == 1 else list(sub)
+                if item in subs:
+                    return True
+                for deeper in subs:
+                    if self._search_item_slots(item, deeper):
+                        return True
+        return False
+
+    def _search_item_slots(self, item, container_item):
+        shape = SHAPES.get(container_item.get("shape"))
+        if not shape:
+            return False
+        for sn, sd in shape.get("slots", {}).items():
+            sub = container_item.get(sn)
+            if sub is None:
+                continue
+            max_it = sd.get("max_items")
+            subs = [sub] if max_it == 1 else list(sub)
+            if item in subs:
+                return True
+            for deeper in subs:
+                if self._search_item_slots(item, deeper):
+                    return True
+        return False
+
     def _get_effective_occupancy(self, x, y, skip_piece):
         total = 0
         for e in self.entities:

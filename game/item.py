@@ -305,28 +305,37 @@ def item_remove_tag(item, tag):
 
 
 def check_damaged_shape(item):
+    all_orphans = []
     while True:
         shape = SHAPES.get(item["shape"])
         if not shape:
-            return False
+            return (all_orphans, False)
         ds = shape.get("damaged_shape")
         if not ds:
-            return False
+            return (all_orphans, False)
         target = ds["target"]
         threshold = ds["threshold"]
         base = item.get("_base_size", item["size"])
         if base <= 0:
-            return False
+            return (all_orphans, False)
         ratio = item["size"] / base
         if ratio > threshold:
-            return False
+            return (all_orphans, False)
         if target == "摧毁":
+            for sn in shape.get("slots", {}):
+                sub = item.pop(sn, None)
+                if sub is not None:
+                    if isinstance(sub, list):
+                        all_orphans.extend(sub)
+                    else:
+                        all_orphans.append(sub)
             item["_destroyed"] = True
-            return True
+            return (all_orphans, True)
         new_shape = SHAPES.get(target)
         if not new_shape:
-            return False
-        _migrate_slots(shape, new_shape, item)
+            return (all_orphans, False)
+        orphans = _migrate_slots(shape, new_shape, item)
+        all_orphans.extend(orphans)
         item["shape"] = target
         item["_base_size"] = base * threshold
         current_size = max(item["size"], 0.001)

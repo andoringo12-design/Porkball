@@ -906,12 +906,14 @@ class Engine:
                     if bite_size <= 0 or bite_size > scaled_limit - trough_used:
                         return
                     item["size"] -= bite_size
-                    check_damaged_shape(item)
+                    orphans, destroyed = check_damaged_shape(item)
                     scrap = make_item("碎屑", item["material"], bite_size)
                     trough.append(scrap)
-                    if item.get("_destroyed"):
+                    if destroyed:
                         if item in self.world.player.inventory:
                             self.world.player.inventory.remove(item)
+                    elif orphans:
+                        self.world.eject_orphans(orphans, item)
         elif cmd.startswith("slot:"):
             parts = cmd.split(":")
             slot_name = parts[1]
@@ -951,10 +953,12 @@ class Engine:
             reduction = 0.01 * digest_level * scale
             old_size = food["size"]
             food["size"] = max(0, food["size"] - reduction)
-            check_damaged_shape(food)
-            if food.get("_destroyed"):
+            orphans, destroyed = check_damaged_shape(food)
+            if destroyed:
                 trough.remove(food)
                 continue
+            if orphans:
+                self.world.eject_orphans(orphans, food)
             actual = old_size - food["size"]
             if actual > 0:
                 ratio = actual / old_size
