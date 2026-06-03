@@ -118,6 +118,28 @@ def item_own_weight(item):
     return item["size"] * MATERIALS[item["material"]]["weight"]
 
 
+def total_carry_weight(entity):
+    total = 0.0
+    for item in entity.inventory:
+        total += item_weight(item)
+    for part in entity.anatomy:
+        shape = SHAPES.get(part["shape"])
+        if not shape:
+            continue
+        for sn, sd in shape.get("slots", {}).items():
+            sub = part.get(sn)
+            if sub is None:
+                continue
+            if sd.get("weight_mult") == 0:
+                continue
+            if sd.get("max_items") is None:
+                for s in sub:
+                    total += item_weight(s)
+            else:
+                total += item_weight(sub)
+    return total
+
+
 def item_integrity_max(item):
     return SHAPES[item["shape"]]["integrity_base"] * item["size"]
 

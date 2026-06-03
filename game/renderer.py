@@ -2,7 +2,7 @@ import pygame
 import sys
 import re
 import config
-from .item import item_label, item_weight, item_own_weight, item_integrity_max, item_damage, item_hardness, item_toughness, item_effective_size, get_penetration
+from .item import item_label, item_weight, item_own_weight, item_integrity_max, item_damage, item_hardness, item_toughness, item_effective_size, get_penetration, total_carry_weight
 from .materials import MATERIALS
 from .shapes import SHAPES
 from .texture_loader import get_texture, get_item_texture, get_placeholder_texture, strip_outline, add_outline, solidify, _extract_palette, quantize_to_palette
@@ -1680,6 +1680,12 @@ def _draw_backpack_ui(surface, world):
         bar_x = panel_x + panel_w - bar_w - 4
         pygame.draw.rect(surface, (60, 60, 70), (bar_x, list_y, bar_w, list_h), border_radius=3)
         pygame.draw.rect(surface, (140, 140, 160), (bar_x, bar_y, bar_w, bar_h), border_radius=3)
+
+    weight = total_carry_weight(world.player)
+    weight_text = font.render(f"负重: {weight:.3f}", False, (160, 160, 180))
+    wx = panel_x + panel_w - 8 - weight_text.get_width()
+    wy = panel_y + panel_h - 8 - weight_text.get_height()
+    surface.blit(weight_text, (wx, wy))
 
 
 def _draw_nearby_piles_ui(surface, nearby_piles):
