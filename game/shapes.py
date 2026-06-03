@@ -410,6 +410,19 @@ SHAPES = {
         "penetration_base": 0,
         "integrity_base": 400,
         "slots": {
+            "镀层": {
+                "max_items": 1,
+                "shape_match": ["层型"],
+                "tags": {"比例": ["0.1"], "固定": []},
+            },
+            "骨_0": {
+                "max_items": 1,
+                "shape_match": ["骨头"],
+                "weight_mult": 0.5,
+                "algorithm": "支撑",
+                "tags": {"比例": ["0.1"], "固定": [], "支撑": ["0.3"], "子名": ["颅骨"]},
+                "group": "支撑",
+            },
             "器官": {
                 "max_items": None,
                 "tag_match": ["器官"],
@@ -426,6 +439,19 @@ SHAPES = {
         "penetration_base": 0,
         "integrity_base": 400,
         "slots": {
+            "镀层": {
+                "max_items": 1,
+                "shape_match": ["层型"],
+                "tags": {"比例": ["0.1"], "固定": []},
+            },
+            "骨_0": {
+                "max_items": 1,
+                "shape_match": ["骨头"],
+                "weight_mult": 0.5,
+                "algorithm": "支撑",
+                "tags": {"比例": ["0.1"], "固定": [], "支撑": ["0.3"], "子名": ["脊柱"]},
+                "group": "支撑",
+            },
             "器官": {
                 "max_items": None,
                 "tag_match": ["器官"],
