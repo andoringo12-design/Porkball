@@ -354,6 +354,7 @@ class World:
     def spawn_player(self, x, y):
         self.player = spawn_piece(self, "Player", x, y)
         self.player.anatomy.append(make_anatomy_part("操作肢体", "血肉", 0.2))
+        self.player.anatomy.append(make_anatomy_part("移动肢体", "血肉", 0.3))
         self.player._scale_anatomy()
         self.player.nutrition_max = 250 * self.player.body_size
         self.player.nutrition = self.player.nutrition_max
@@ -382,6 +383,10 @@ class World:
         limbs = [p for p in self.player.anatomy if SHAPES.get(p["shape"], {}).get("name") == "操作肢体"]
         for i, limb in enumerate(limbs):
             limb["_name"] = "左手" if i == 0 else "右手"
+
+        legs = [p for p in self.player.anatomy if SHAPES.get(p["shape"], {}).get("name") == "移动肢体"]
+        for i, leg in enumerate(legs):
+            leg["_name"] = "左脚" if i == 0 else "右脚"
 
         self.player.inventory.clear()
         bread_longsword = make_item("剑型", "面包", 0.25)
