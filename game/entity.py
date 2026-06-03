@@ -18,7 +18,7 @@ class Piece:
         self._body_size = body_size
         self.mind = mind
         self.physique = physique
-        self.strength = strength
+        self._strength = strength
         self.energy = 0.0
         self.behavior = None
         self.max_hp = HP_BASE + physique * body_size
@@ -68,6 +68,14 @@ class Piece:
         if value != self._body_size:
             self._body_size = value
             self._scale_anatomy()
+
+    @property
+    def strength(self):
+        return self._strength
+
+    @strength.setter
+    def strength(self, value):
+        self._strength = value
 
     def can_act(self):
         return self.energy >= self.speed
