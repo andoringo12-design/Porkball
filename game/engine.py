@@ -10,6 +10,7 @@ from .shapes import SHAPES
 from .materials import MATERIALS
 from . import action_log
 from .item import has_food_tag, organ_scale, item_integrity_max, check_integrity, make_item, item_has_tag, get_nutrition_value, item_label, check_damaged_shape
+from .entity import find_organ
 
 
 ANIM_FRAMES = 20
@@ -188,7 +189,7 @@ class Engine:
 
                 skill_btn_y = 4 + btn_size + 4
                 if btn_x <= ix <= btn_x + btn_size and skill_btn_y <= iy <= skill_btn_y + btn_size:
-                    brain = next((p for p in self.world.player.anatomy if p.get("shape") == "脑组织"), None)
+                    brain = find_organ(self.world.player, "脑组织")
                     if brain is None:
                         continue
                     if renderer.is_panel_open("skill"):
@@ -699,24 +700,24 @@ class Engine:
                     menu_groups[group].append((option_label, f"slot:{slot_name}:{idx}"))
             subs_swallow = []
             subs_chew = []
-            for idx, part in enumerate(p.anatomy):
-                shape = SHAPES.get(part["shape"])
-                if not shape or shape["name"] != "消化系统":
-                    continue
-                slot_def = shape["slots"]["进食"]
-                scaled_limit = float(slot_def["tags"]["比例"][0]) * organ_scale(part)
-                trough = part.get("进食", [])
-                trough_used = sum(f["size"] for f in trough)
-                remaining = scaled_limit - trough_used
-                swallow_limit = float(shape["tags"]["吞咽"]["上限"][0]) * organ_scale(part)
-                if remaining > 0 and item["size"] <= swallow_limit:
-                    subs_swallow.append(("消化系统", f"digest:swallow:{idx}"))
-                mat = MATERIALS.get(item.get("material", ""))
-                chew_level = float(shape["tags"]["咀嚼"]["等级"][0])
-                if mat and mat["hardness"] <= chew_level:
-                    bite_size = min(swallow_limit, item["size"])
-                    if bite_size > 0 and remaining > 0 and bite_size <= remaining:
-                        subs_chew.append(("消化系统", f"digest:chew:{idx}"))
+            gut = find_organ(p, "消化系统")
+            if gut:
+                shape = SHAPES.get(gut["shape"])
+                if shape:
+                    slot_def = shape["slots"]["进食"]
+                    scaled_limit = float(slot_def["tags"]["比例"][0]) * organ_scale(gut)
+                    trough = gut.get("进食", [])
+                    trough_used = sum(f["size"] for f in trough)
+                    remaining = scaled_limit - trough_used
+                    swallow_limit = float(shape["tags"]["吞咽"]["上限"][0]) * organ_scale(gut)
+                    if remaining > 0 and item["size"] <= swallow_limit:
+                        subs_swallow.append(("消化系统", "digest:swallow"))
+                    mat = MATERIALS.get(item.get("material", ""))
+                    chew_level = float(shape["tags"]["咀嚼"]["等级"][0])
+                    if mat and mat["hardness"] <= chew_level:
+                        bite_size = min(swallow_limit, item["size"])
+                        if bite_size > 0 and remaining > 0 and bite_size <= remaining:
+                            subs_chew.append(("消化系统", "digest:chew"))
             if subs_swallow:
                 items.append(("吞咽", subs_swallow))
             if subs_chew:
@@ -862,14 +863,14 @@ class Engine:
             self.world._remove_from_pile(item)
             return
         elif cmd == "equip_skill":
-            brain = next((p for p in self.world.player.anatomy if p.get("shape") == "脑组织"), None)
+            brain = find_organ(self.world.player, "脑组织")
             if brain is not None and item is not None:
                 item.pop("选用肢体", None)
                 brain["攻击行为逻辑"] = item
         elif cmd.startswith("equip_skill:"):
             parts = cmd.split(":")
             limb_idx = int(parts[1])
-            brain = next((p for p in self.world.player.anatomy if p.get("shape") == "脑组织"), None)
+            brain = find_organ(self.world.player, "脑组织")
             if brain is not None and item is not None:
                 item["选用肢体"] = limb_idx
                 brain["攻击行为逻辑"] = item
@@ -878,42 +879,42 @@ class Engine:
         elif cmd.startswith("digest:"):
             parts = cmd.split(":")
             action = parts[1]
-            idx = int(parts[2])
-            if 0 <= idx < len(self.world.player.anatomy):
-                part = self.world.player.anatomy[idx]
-                shape = SHAPES.get(part["shape"])
-                if not shape or shape["name"] != "消化系统":
+            gut = find_organ(self.world.player, "消化系统")
+            if not gut:
+                return
+            shape = SHAPES.get(gut["shape"])
+            if not shape:
+                return
+            slot_def = shape["slots"]["进食"]
+            scaled_limit = float(slot_def["tags"]["比例"][0]) * organ_scale(gut)
+            trough = gut.setdefault("进食", [])
+            trough_used = sum(food["size"] for food in trough)
+            if item in self.world.player.inventory and action == "swallow":
+                swallow_limit = float(shape["tags"]["吞咽"]["上限"][0]) * organ_scale(gut)
+                if item["size"] > swallow_limit or item["size"] > scaled_limit - trough_used:
                     return
-                slot_def = shape["slots"]["进食"]
-                scaled_limit = float(slot_def["tags"]["比例"][0]) * organ_scale(part)
-                trough = part.setdefault("进食", [])
-                trough_used = sum(food["size"] for food in trough)
-                if item in self.world.player.inventory and action == "swallow":
-                    swallow_limit = float(shape["tags"]["吞咽"]["上限"][0]) * organ_scale(part)
-                    if item["size"] > swallow_limit or item["size"] > scaled_limit - trough_used:
-                        return
-                    self.world.player.inventory.remove(item)
-                    trough.append(item)
-                elif item in self.world.player.inventory and action == "chew":
-                    mat = MATERIALS.get(item.get("material", ""))
-                    chew_level = float(shape["tags"]["咀嚼"]["等级"][0])
-                    if mat is None or mat["hardness"] > chew_level:
-                        return
-                    scale = organ_scale(part)
-                    tag_data = shape["tags"]["吞咽"]["上限"]
-                    swallow_limit = float(tag_data[0]) * scale
-                    bite_size = min(swallow_limit, item["size"])
-                    if bite_size <= 0 or bite_size > scaled_limit - trough_used:
-                        return
-                    item["size"] -= bite_size
-                    orphans, destroyed = check_damaged_shape(item)
-                    scrap = make_item("碎屑", item["material"], bite_size)
-                    trough.append(scrap)
-                    if orphans:
-                        self.world.eject_orphans(orphans, item)
-                    if destroyed:
-                        if item in self.world.player.inventory:
-                            self.world.player.inventory.remove(item)
+                self.world.player.inventory.remove(item)
+                trough.append(item)
+            elif item in self.world.player.inventory and action == "chew":
+                mat = MATERIALS.get(item.get("material", ""))
+                chew_level = float(shape["tags"]["咀嚼"]["等级"][0])
+                if mat is None or mat["hardness"] > chew_level:
+                    return
+                scale = organ_scale(gut)
+                tag_data = shape["tags"]["吞咽"]["上限"]
+                swallow_limit = float(tag_data[0]) * scale
+                bite_size = min(swallow_limit, item["size"])
+                if bite_size <= 0 or bite_size > scaled_limit - trough_used:
+                    return
+                item["size"] -= bite_size
+                orphans, destroyed = check_damaged_shape(item)
+                scrap = make_item("碎屑", item["material"], bite_size)
+                trough.append(scrap)
+                if orphans:
+                    self.world.eject_orphans(orphans, item)
+                if destroyed:
+                    if item in self.world.player.inventory:
+                        self.world.player.inventory.remove(item)
                     elif orphans:
                         self.world.eject_orphans(orphans, item)
         elif cmd.startswith("slot:"):
@@ -941,38 +942,38 @@ class Engine:
                         item["_hidden"] = True
 
     def _digest_entity(self, e):
-        for part in e.anatomy:
-            shape = SHAPES.get(part["shape"])
-            if not shape or shape["name"] != "消化系统":
-                continue
-            trough = part.get("进食", [])
-            foods = [f for f in trough if has_food_tag(f)]
-            if not foods:
-                continue
-            food = random.choice(foods)
-            digest_level = float(shape["tags"]["消化"]["速度"][0])
-            scale = organ_scale(part)
-            reduction = 0.01 * digest_level * scale
-            old_size = food["size"]
-            food["size"] = max(0, food["size"] - reduction)
-            orphans, destroyed = check_damaged_shape(food)
-            if orphans:
-                self.world.eject_orphans(orphans, food)
-            if destroyed:
+        part = find_organ(e, "消化系统")
+        if not part:
+            return
+        shape = SHAPES.get(part["shape"])
+        if not shape:
+            return
+        trough = part.get("进食", [])
+        foods = [f for f in trough if has_food_tag(f)]
+        if not foods:
+            return
+        food = random.choice(foods)
+        digest_level = float(shape["tags"]["消化"]["速度"][0])
+        scale = organ_scale(part)
+        reduction = 0.01 * digest_level * scale
+        old_size = food["size"]
+        food["size"] = max(0, food["size"] - reduction)
+        orphans, destroyed = check_damaged_shape(food)
+        if orphans:
+            self.world.eject_orphans(orphans, food)
+        if destroyed:
+            trough.remove(food)
+            return
+        actual = old_size - food["size"]
+        if actual > 0:
+            ratio = actual / old_size
+            food["integrity"] -= ratio * 2 * item_integrity_max(food)
+            check_integrity(food, trough)
+            if food.get("_destroyed"):
                 trough.remove(food)
-                continue
-            if orphans:
-                self.world.eject_orphans(orphans, food)
-            actual = old_size - food["size"]
-            if actual > 0:
-                ratio = actual / old_size
-                food["integrity"] -= ratio * 2 * item_integrity_max(food)
-                check_integrity(food, trough)
-                if food.get("_destroyed"):
-                    trough.remove(food)
-                if e is self.world.player:
-                    gain = (actual / 0.01) * get_nutrition_value(food)
-                    e.nutrition = min(e.nutrition + gain, e.nutrition_max)
+            if e is self.world.player:
+                gain = (actual / 0.01) * get_nutrition_value(food)
+                e.nutrition = min(e.nutrition + gain, e.nutrition_max)
 
     def _settle_entity(self, e, was_wait=False):
         self._digest_entity(e)
@@ -1012,7 +1013,7 @@ class Engine:
 
     def draw(self):
         self.screen.start_frame()
-        brain = next((p for p in self.world.player.anatomy if p.get("shape") == "脑组织"), None)
+        brain = find_organ(self.world.player, "脑组织")
         knowledge_items = brain.get("知识", []) if brain else []
         skill_item = brain.get("攻击行为逻辑") if brain else None
         p = self.world.player

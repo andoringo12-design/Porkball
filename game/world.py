@@ -2,6 +2,7 @@ import config
 from . import action_log
 from .pieces import spawn_piece
 from .item import make_item, make_anatomy_part, item_effective_size, item_has_tag
+from .entity import find_organ
 from .shapes import SHAPES
 from .combat import apply_attack, select_attack_limb
 import random
@@ -384,7 +385,7 @@ class World:
         bread_longsword["零件"] = make_item("棍型", "木", 0.1)
         self.player.inventory.append(bread_longsword)
 
-        brain = next((p for p in self.player.anatomy if p.get("shape") == "脑组织"), None)
+        brain = find_organ(self.player, "脑组织")
         if brain is not None:
             skill = make_item("恒古法", "思维", 1.0)
             skill["_hidden"] = True
@@ -498,21 +499,15 @@ class World:
         target = self._entity_at(nx, ny, exclude=piece)
         if target and piece.is_hostile_to(target):
             # 检查装备的「攻击行为逻辑」技能（仅 anatomy 实体有脑子）
-            brain = None
-            limb = None
-            anatomy = getattr(piece, "anatomy", None)
-            if anatomy:
-                brain = next((p for p in anatomy if p.get("shape") == "脑组织"), None)
-                skill = brain.get("攻击行为逻辑") if brain is not None else None
-                skill_shape = skill.get("shape") if skill is not None else None
-                if skill_shape == "孤手法" and random.random() < 0.2:
-                    pass
-                elif skill_shape == "孤手法" and skill is not None and "选用肢体" in skill:
-                    li = skill["选用肢体"]
-                    if 0 <= li < len(anatomy):
-                        limb = anatomy[li]
-                else:
-                    limb = select_attack_limb(piece)
+            brain = find_organ(piece, "脑组织")
+            skill = brain.get("攻击行为逻辑") if brain is not None else None
+            skill_shape = skill.get("shape") if skill is not None else None
+            if skill_shape == "孤手法" and random.random() < 0.2:
+                pass
+            elif skill_shape == "孤手法" and skill is not None and "选用肢体" in skill:
+                li = skill["选用肢体"]
+                if 0 <= li < len(piece.anatomy):
+                    limb = piece.anatomy[li]
             else:
                 limb = select_attack_limb(piece)
             if limb:

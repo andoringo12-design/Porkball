@@ -116,3 +116,13 @@ class Piece:
     def is_hostile_to(self, other):
         return (self.faction == "玩家" and other.faction == "敌对") or \
                (self.faction == "敌对" and other.faction == "玩家")
+
+
+def find_organ(entity, shape_name):
+    for part in entity.anatomy:
+        if part["shape"] == shape_name:
+            return part
+        for o in part.get("器官", []):
+            if o["shape"] == shape_name:
+                return o
+    return None
