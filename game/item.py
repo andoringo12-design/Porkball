@@ -193,12 +193,6 @@ def _migrate_slots(old_shape, new_shape, item):
     old_slots = old_shape.get("slots", {})
     orphans = []
 
-    new_by_id = {}
-    for sn, sd in new_slots.items():
-        sid = sd.get("slot_id")
-        if sid:
-            new_by_id.setdefault(sid, []).append((sn, sd))
-
     for sn, sd in old_slots.items():
         sub = item.get(sn)
         if sub is None:
@@ -219,23 +213,7 @@ def _migrate_slots(old_shape, new_shape, item):
                 item[sn] = subs
             continue
 
-        sid = sd.get("slot_id")
-        placed = False
-        if sid and sid in new_by_id:
-            for tsn, tsd in new_by_id[sid]:
-                existing = item.get(tsn)
-                if existing is None or (isinstance(existing, list) and len(existing) == 0):
-                    tmax = tsd.get("max_items")
-                    if tmax == 1:
-                        item[tsn] = subs[0]
-                        orphans.extend(subs[1:])
-                    else:
-                        item[tsn] = subs
-                    placed = True
-                    break
-
-        if not placed:
-            orphans.extend(subs)
+        orphans.extend(subs)
 
         if sn not in new_slots:
             if sn in item:
