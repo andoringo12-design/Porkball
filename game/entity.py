@@ -50,6 +50,14 @@ class Piece:
                 shape = SHAPES.get(part["shape"])
                 if shape:
                     part["integrity"] = round(shape["integrity_base"] * base * ratio, 2)
+            for organ in part.get("器官", []):
+                obase = organ.get("_base_size", organ["size"])
+                organ["_base_size"] = obase
+                organ["size"] = obase * ratio
+                if "integrity" in organ:
+                    shape = SHAPES.get(organ["shape"])
+                    if shape:
+                        organ["integrity"] = round(shape["integrity_base"] * obase * ratio, 2)
 
     @property
     def body_size(self):
