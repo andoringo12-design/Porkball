@@ -712,13 +712,16 @@ def route_click(ix, iy):
             return (True, ("close_top", _z_stack[-1]))
 
         if panel == "backpack":
-            for x, y, w, h, item, ctx in _item_hit_zones:
-                if ctx == "toggle" and x <= ix <= x + w and y <= iy <= y + h:
-                    return (True, _handle_backpack_click(ix, iy))
-                if ctx == "nearby_toggle" and x <= ix <= x + w and y <= iy <= y + h:
+            # 先试按钮（可能在rect外）
+            if _nearby_toggle_rect:
+                bx, by, bw, bh = _nearby_toggle_rect
+                if bx <= ix <= bx + bw and by <= iy <= by + bh:
                     global _show_nearby
                     _show_nearby = not _show_nearby
                     return (True, None)
+            for x, y, w, h, item, ctx in _item_hit_zones:
+                if ctx == "toggle" and x <= ix <= x + w and y <= iy <= y + h:
+                    return (True, _handle_backpack_click(ix, iy))
             result = _handle_backpack_click(ix, iy)
             return (True, result)
 
@@ -747,6 +750,16 @@ def route_click(ix, iy):
             item, ctx = get_item_at(ix, iy)
             if ctx == "info_panel" and item:
                 return (True, ("inspect_item", item))
+            return (True, None)
+
+    # weight panel 区域（不包含按钮，按钮已在 backpack case 处理）
+    if _weight_panel_rect:
+        wx, wy, ww, wh = _weight_panel_rect
+        if wx <= ix <= wx + ww and wy <= iy <= wy + wh:
+            if _nearby_toggle_rect:
+                bx, by, bw, bh = _nearby_toggle_rect
+                if bx <= ix <= bx + bw and by <= iy <= by + bh:
+                    _show_nearby = not _show_nearby
             return (True, None)
 
     if _z_stack:
@@ -1784,21 +1797,9 @@ def _draw_weight_panel(surface, world):
     btn_y = panel_y + (panel_h - btn_size) // 2
     _nearby_toggle_rect = (btn_x, btn_y, btn_size, btn_size)
 
-    bp = _panel_rects.get("backpack")
-    if bp:
-        bx, by, bw, bh = bp
-        wp = _weight_panel_rect
-        new_y = min(by, wp[1])
-        new_bottom = max(by + bh, wp[1] + wp[3])
-        new_x = min(bx, wp[0])
-        new_right = max(bx + bw, wp[0] + wp[2])
-        _panel_rects["backpack"] = (new_x, new_y, new_right - new_x, new_bottom - new_y)
-
     btn_color = (60, 60, 85) if _show_nearby else (45, 45, 60)
     pygame.draw.rect(surface, btn_color, (btn_x, btn_y, btn_size, btn_size), border_radius=4)
     pygame.draw.rect(surface, (100, 100, 130), (btn_x, btn_y, btn_size, btn_size), 1, border_radius=4)
-
-    _item_hit_zones.append((btn_x, btn_y, btn_size, btn_size, None, "nearby_toggle"))
 
     arrow = "◄" if _show_nearby else "►"
     arrow_render = font.render(arrow, False, (180, 180, 200))
