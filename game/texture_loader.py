@@ -34,6 +34,8 @@ _SHAPE_TO_FILE = {
     "破损头颅": "shape/scrap.png",
     "破损躯干": "shape/scrap.png",
     "碎渣": "shape/scrap.png",
+    "尖头鞋": "shape/shoe.png",
+    "手套": "shape/glove.png",
 }
 
 _OVERLAY_FILES = {
@@ -46,6 +48,8 @@ _OVERLAY_FILES = {
     "头颅镀层": "coating/head_coating.png",
     "躯干镀层": "coating/torso_coating.png",
     "移动肢体镀层": "coating/locomotive_coating.png",
+    "尖头鞋镀层": "coating/shoe_coating.png",
+    "手套镀层": "coating/glove_coating.png",
 }
 
 _MISSING_TEXTURE = None
