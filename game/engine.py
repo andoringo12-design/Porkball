@@ -98,7 +98,12 @@ class Engine:
                         renderer._write_scroll_y = 0
                     continue
                 if renderer.is_panel_open("backpack") and not (self.inspected_entity or self.inspected_item):
-                    renderer._backpack_scroll_y -= event.y * 20
+                    if renderer._side_panel != "hidden":
+                        renderer._side_scroll_y -= event.y * 20
+                        if renderer._side_scroll_y < 0:
+                            renderer._side_scroll_y = 0
+                    else:
+                        renderer._backpack_scroll_y -= event.y * 20
                     continue
                 if renderer.is_panel_open("skill") or renderer.is_panel_open("knowledge"):
                     if renderer.is_panel_open("knowledge"):

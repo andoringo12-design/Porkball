@@ -32,6 +32,7 @@ _OFFSETS = [
 _item_hit_zones = []
 _inspected_scroll_y = 0
 _backpack_scroll_y = 0
+_side_scroll_y = 0
 _backpack_show_hidden = False
 _side_panel = "nearby"  # "nearby" | "organ" | "equipment" | "hidden"
 _side_menu = None  # { "items": [(label, mode), ...], "rect": (x,y,w,h), "chosen": bool }
@@ -1309,25 +1310,16 @@ def draw(surface, world, animator=None, player_path=None, knowledge_items=None, 
     for panel in _z_stack:
         if panel == "backpack":
             _draw_backpack_ui(surface, world)
-            if _side_panel == "nearby" and nearby_piles:
-                _draw_nearby_piles_ui(surface, world, nearby_piles)
-                _draw_toggle_pane(surface)
-                rect = _panel_rects.get("backpack")
-                if rect:
-                    px, py, pw, ph = rect
-                    _panel_rects["backpack"] = (4, py, pw + (px - 4), ph)
+            if _side_panel == "nearby":
+                if nearby_piles:
+                    rows = _build_nearby_rows(nearby_piles)
+                    _draw_side_panel(surface, world, "附近", rows)
             elif _side_panel == "organ":
-                _draw_organ_panel(surface, world)
-                rect = _panel_rects.get("backpack")
-                if rect:
-                    px, py, pw, ph = rect
-                    _panel_rects["backpack"] = (4, py, pw + (px - 4), ph)
+                rows = _build_organ_rows(world)
+                _draw_side_panel(surface, world, "器官", rows)
             elif _side_panel == "equipment":
-                _draw_equipment_panel(surface, world)
-                rect = _panel_rects.get("backpack")
-                if rect:
-                    px, py, pw, ph = rect
-                    _panel_rects["backpack"] = (4, py, pw + (px - 4), ph)
+                rows = _build_equipment_rows(world)
+                _draw_side_panel(surface, world, "装备", rows)
             _draw_weight_panel(surface, world)
         elif panel == "skill":
             _draw_skill_panel(surface, skill_item)
@@ -1805,170 +1797,163 @@ def _draw_backpack_ui(surface, world):
         pygame.draw.rect(surface, (140, 140, 160), (bar_x, bar_y, bar_w, bar_h), border_radius=3)
 
 
-def _draw_nearby_piles_ui(surface, world, nearby_piles):
+def _build_nearby_rows(nearby_piles):
+    rows = []
+    for idx, (px, py, items) in enumerate(nearby_piles):
+        section_key = "side_nearby_" + str(idx)
+        rows.append(("物品堆", None, True, 0, section_key))
+        for it in items:
+            rows.append((item_label(it), (it, "nearby_pile"), False, 1, None))
+    return rows
+
+
+def _build_organ_rows(world):
+    rows = []
+    for idx, part in enumerate(world.player.anatomy):
+        section_key = "side_organ_" + str(idx)
+        shape_def = SHAPES.get(part["shape"])
+        part_name = part.get("_name") or (shape_def.get("name", part["shape"]) if shape_def else part["shape"])
+        rows.append((part_name, None, True, 0, section_key))
+        if shape_def:
+            for slot_name, slot_def in shape_def.get("slots", {}).items():
+                item = part.get(slot_name)
+                if item is not None:
+                    if slot_def.get("max_items") == 1:
+                        label = "  " + slot_name + ": " + item_label(item)
+                        rows.append((label, (item, "anatomy"), False, 1, None))
+                    else:
+                        for sub in item:
+                            label = "  " + slot_name + ": " + item_label(sub)
+                            rows.append((label, (sub, "anatomy"), False, 1, None))
+    return rows
+
+
+def _build_equipment_rows(world):
+    rows = []
+    for idx, part in enumerate(world.player.anatomy):
+        shape_def = SHAPES.get(part["shape"])
+        if not shape_def:
+            continue
+        slots = shape_def.get("slots", {})
+        has_equipment = any(s.get("group") == "装备" for s in slots.values())
+        if not has_equipment:
+            continue
+        section_key = "side_equip_" + str(idx)
+        part_name = part.get("_name") or shape_def.get("name", part["shape"])
+        rows.append((part_name, None, True, 0, section_key))
+        for slot_name, slot_def in slots.items():
+            if slot_def.get("group") != "装备":
+                continue
+            item = part.get(slot_name)
+            if item:
+                label = "  " + slot_name + ": " + item_label(item)
+                rows.append((label, (item, "anatomy"), False, 1, None))
+            else:
+                label = "  " + slot_name + ": (空)"
+                rows.append((label, None, False, 1, None))
+    return rows
+
+
+def _draw_side_panel(surface, world, title, rows):
     font = _get_font()
     iw = config.INTERNAL_WIDTH
     ih = config.INTERNAL_HEIGHT
     line_h = font.get_height() + 1
 
-    panel_w = config.INTERNAL_WIDTH // 2 - 4
+    panel_w = iw // 2 - 4
     panel_x = 4
     panel_y = 4
     panel_h = ih - 30
-
     pygame.draw.rect(surface, (30, 30, 40), (panel_x, panel_y, panel_w, panel_h), border_radius=8)
     pygame.draw.rect(surface, (80, 80, 100), (panel_x, panel_y, panel_w, panel_h), 2, border_radius=8)
 
-    title = font.render("附近", False, (220, 220, 240))
-    surface.blit(title, (panel_x + 8, panel_y + 10))
+    title_label = font.render(title, False, (220, 220, 240))
+    surface.blit(title_label, (panel_x + 8, panel_y + 10))
 
     list_y = panel_y + 36
     list_h = panel_h - 42
     max_text_w = panel_w - 16
 
-    rows = []
-    for px, py, items in nearby_piles:
-        rows.append(("物品堆", None, True, 0, None))
-        for it in items:
-            rows.append((item_label(it), (it, "nearby_pile"), False, 1, None))
-
     visible_rows = []
+    collapsed_depths = set()
     for text, payload, tag, depth, section_key in rows:
+        skip = any(d < depth for d in collapsed_depths)
         is_header = (tag is True or tag == "subheader")
         if is_header:
+            if not skip:
+                collapsed_depths = {d for d in collapsed_depths if d < depth}
+                if section_key and section_key in _backpack_collapsed:
+                    collapsed_depths.add(depth)
+                visible_rows.append((text, payload, tag, depth, section_key))
+            continue
+        if tag == "spacer_half" and not skip:
             visible_rows.append((text, payload, tag, depth, section_key))
             continue
-        if tag is False:
+        if tag is False and not skip:
             visible_rows.append((text, payload, tag, depth, section_key))
 
     if not visible_rows:
+        empty = font.render("（空）", False, (140, 140, 160))
+        surface.blit(empty, (panel_x + 12, list_y))
         return
 
-    content_h = sum(line_h for _ in visible_rows)
+    content_h = 0
+    for text, payload, tag, depth, section_key in visible_rows:
+        if tag == "spacer_half":
+            content_h += line_h // 2
+        else:
+            content_h += line_h
     max_scroll = max(0, content_h - list_h)
+    global _side_scroll_y
+    _side_scroll_y = max(0, min(_side_scroll_y, max_scroll))
 
     old_clip = surface.get_clip()
     clip_rect = pygame.Rect(panel_x + 8, list_y, max_text_w, list_h)
     surface.set_clip(clip_rect)
 
-    cy = list_y
+    cy = list_y - _side_scroll_y
     for text, payload, tag, depth, section_key in visible_rows:
+        if tag == "spacer_half":
+            cy += line_h // 2
+            continue
         sy = cy
         indent = min(depth, 1) * 12
         bx = panel_x + 6 + indent
+        max_text_w_real = max_text_w - indent
         is_header = (tag is True or tag == "subheader")
         if is_header:
-            label = font.render("- " + text, False, (160, 160, 200))
-            _item_hit_zones.append((bx, sy, label.get_width(), line_h, section_key, "header"))
+            collapsed = section_key and section_key in _backpack_collapsed
+            arrow = "+ " if collapsed else "- "
+            label = font.render(arrow + text, False, (160, 160, 200))
+            bar_w = min(label.get_width() + 8, max_text_w_real)
+            bar_y = sy + label.get_height() - 1
+            pygame.draw.rect(surface, (70, 70, 100), (bx, bar_y, bar_w, 2))
+            arrow_w = font.render(arrow, False, (0, 0, 0)).get_width()
+            _item_hit_zones.append((bx, sy, arrow_w, line_h, section_key, "header"))
         else:
+            item_is_hidden = payload is not None and payload[0].get("_hidden", False)
+            color = (180, 120, 200) if item_is_hidden else (200, 200, 220)
+            label = font.render(text, False, color)
             if payload is not None:
                 item, ctx = payload
                 _item_hit_zones.append((bx, sy, label.get_width(), line_h, item, ctx))
-            label = font.render(text, False, (200, 200, 220))
         surface.blit(label, (bx, sy))
         cy += line_h
 
     surface.set_clip(old_clip)
 
+    if max_scroll > 0:
+        bar_w = 6
+        bar_h = max(24, list_h * list_h // content_h)
+        bar_y = list_y + (list_h - bar_h) * _side_scroll_y // max_scroll
+        bar_x = panel_x + panel_w - bar_w - 4
+        pygame.draw.rect(surface, (60, 60, 70), (bar_x, list_y, bar_w, list_h), border_radius=3)
+        pygame.draw.rect(surface, (140, 140, 160), (bar_x, bar_y, bar_w, bar_h), border_radius=3)
 
-def _draw_organ_panel(surface, world):
-    font = _get_font()
-    iw = config.INTERNAL_WIDTH
-    ih = config.INTERNAL_HEIGHT
-    line_h = font.get_height() + 1
-    panel_w = iw // 2 - 4
-    panel_x = 4
-    panel_y = 4
-    panel_h = ih - 30
-
-    pygame.draw.rect(surface, (30, 30, 40), (panel_x, panel_y, panel_w, panel_h), border_radius=8)
-    pygame.draw.rect(surface, (80, 80, 100), (panel_x, panel_y, panel_w, panel_h), 2, border_radius=8)
-
-    title = font.render("器官", False, (220, 220, 240))
-    surface.blit(title, (panel_x + 8, panel_y + 10))
-
-    cy = panel_y + 36
-    for part in world.player.anatomy:
-        shape_name = part.get("shape", "?")
-        part_name = part.get("_name") or shape_name
-        label = font.render(part_name, False, (180, 200, 220))
-        surface.blit(label, (panel_x + 8, cy))
-        cy += line_h
-
-        for slot_key in ("持物", "装备_0", "装备_1", "装备_2", "镀层", "骨_0", "骨_1"):
-            item = part.get(slot_key)
-            if item is not None:
-                text = f"  {slot_key}: {item.get('shape','?')}"
-                label = font.render(text, False, (160, 160, 180))
-                surface.blit(label, (panel_x + 8, cy))
-                cy += line_h
-
-        organs = part.get("器官", [])
-        for organ in organs:
-            text = f"  器官: {organ.get('shape','?')}"
-            label = font.render(text, False, (160, 160, 180))
-            surface.blit(label, (panel_x + 8, cy))
-            cy += line_h
-
-        cy += 4
-
-    old_clip = surface.get_clip()
-    clip_rect = pygame.Rect(panel_x + 8, panel_y + 36, panel_w - 16, panel_h - 42)
-    surface.set_clip(clip_rect)
-    surface.set_clip(old_clip)
-
-
-def _draw_equipment_panel(surface, world):
-    font = _get_font()
-    iw = config.INTERNAL_WIDTH
-    ih = config.INTERNAL_HEIGHT
-    line_h = font.get_height() + 1
-    panel_w = iw // 2 - 4
-    panel_x = 4
-    panel_y = 4
-    panel_h = ih - 30
-
-    pygame.draw.rect(surface, (30, 30, 40), (panel_x, panel_y, panel_w, panel_h), border_radius=8)
-    pygame.draw.rect(surface, (80, 80, 100), (panel_x, panel_y, panel_w, panel_h), 2, border_radius=8)
-
-    title = font.render("装备", False, (220, 220, 240))
-    surface.blit(title, (panel_x + 8, panel_y + 10))
-
-    from .shapes import SHAPES
-
-    cy = panel_y + 36
-    for part in world.player.anatomy:
-        shape_def = SHAPES.get(part["shape"])
-        if not shape_def:
-            continue
-        slots = shape_def.get("slots", {})
-        has_equipment = any(
-            s.get("group") == "装备" for s in slots.values()
-        )
-        if not has_equipment:
-            continue
-
-        part_name = part.get("_name") or part["shape"]
-        label = font.render(part_name, False, (180, 200, 220))
-        surface.blit(label, (panel_x + 8, cy))
-        cy += line_h
-
-        for slot_name, slot_def in slots.items():
-            if slot_def.get("group") != "装备":
-                continue
-            item = part.get(slot_name)
-            item_label_text = f"  {slot_name}: {item.get('shape','?')}" if item else f"  {slot_name}: (空)"
-            color = (180, 180, 200) if item else (120, 120, 140)
-            label = font.render(item_label_text, False, color)
-            surface.blit(label, (panel_x + 8, cy))
-            cy += line_h
-
-        cy += 4
-
-    old_clip = surface.get_clip()
-    clip_rect = pygame.Rect(panel_x + 8, panel_y + 36, panel_w - 16, panel_h - 42)
-    surface.set_clip(clip_rect)
-    surface.set_clip(old_clip)
+    rect = _panel_rects.get("backpack")
+    if rect:
+        px, py, pw, ph = rect
+        _panel_rects["backpack"] = (4, py, pw + (px - 4), ph)
 
 
 def _draw_weight_panel(surface, world):
