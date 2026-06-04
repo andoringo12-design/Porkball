@@ -1862,14 +1862,8 @@ def _build_equipment_rows(world):
         shape_def = SHAPES.get(part["shape"])
         if not shape_def:
             continue
-        slots = shape_def.get("slots", {})
-        has_equipment = any(s.get("group") == "装备" for s in slots.values())
-        if not has_equipment:
-            continue
-        section_key = "side_equip_" + str(idx)
         part_name = part.get("_name") or shape_def.get("name", part["shape"])
-        rows.append((part_name, None, True, 0, section_key))
-        for slot_name, slot_def in slots.items():
+        for slot_name, slot_def in shape_def.get("slots", {}).items():
             if slot_def.get("group") != "装备":
                 continue
             item = part.get(slot_name)
@@ -1877,12 +1871,12 @@ def _build_equipment_rows(world):
                 continue
             sub_names = slot_def.get("tags", {}).get("子名", [])
             slot_label = part_name + sub_names[0] if sub_names else slot_name
-            sub_key = f"side_equip_{idx}_{slot_name}"
-            rows.append((slot_label, None, "subheader", 1, sub_key))
+            sub_key = f"equip_slot_{idx}_{slot_name}"
+            rows.append((slot_label, None, True, 0, sub_key))
             if item:
-                rows.append((item_label(item), (item, "anatomy"), False, 2, None))
+                rows.append((item_label(item), (item, "anatomy"), False, 1, None))
             else:
-                rows.append(("(空)", None, False, 2, None))
+                rows.append(("(空)", None, False, 1, None))
     return rows
 
 
@@ -1955,7 +1949,7 @@ def _draw_side_panel(surface, world, title, rows):
         if is_header:
             bp = None
             has_hidden = False
-            if section_key and (section_key.startswith("side_organ_") or section_key.startswith("side_equip_")):
+            if section_key and (section_key.startswith("side_organ_") or section_key.startswith("side_equip_") or section_key.startswith("equip_slot_")):
                 parts = section_key.split("_", 3)
                 if len(parts) >= 3:
                     try:
@@ -1987,6 +1981,8 @@ def _draw_side_panel(surface, world, title, rows):
             arrow_w = font.render(arrow, False, (0, 0, 0)).get_width()
             _item_hit_zones.append((bx, sy, arrow_w, line_h, section_key, "header"))
             if tag == "subheader":
+                _item_hit_zones.append((bx + arrow_w, sy, label.get_width() - arrow_w, line_h, section_key, "slot_header"))
+            elif section_key and section_key.startswith("equip_slot_"):
                 _item_hit_zones.append((bx + arrow_w, sy, label.get_width() - arrow_w, line_h, section_key, "slot_header"))
             elif bp is not None:
                 _item_hit_zones.append((bx + arrow_w, sy, label.get_width() - arrow_w, line_h, bp, "limb_header"))
