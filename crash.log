@@ -3,9 +3,13 @@ Traceback (most recent call last):
     main()
   File "C:\Users\Administrator\Desktop\项目\Porkball分支\main.py", line 10, in main
     engine.run()
-  File "C:\Users\Administrator\Desktop\项目\Porkball分支\game\engine.py", line 1025, in run
-    self.handle_events()
-  File "C:\Users\Administrator\Desktop\项目\Porkball分支\game\engine.py", line 80, in handle_events
-    if event.type == pygame.KEYDOWN and event.key in ARROW_KEYS:
-                                                     ^^^^^^^^^^
-NameError: name 'ARROW_KEYS' is not defined
+  File "C:\Users\Administrator\Desktop\项目\Porkball分支\game\engine.py", line 1019, in run
+    self.draw()
+  File "C:\Users\Administrator\Desktop\项目\Porkball分支\game\engine.py", line 1012, in draw
+    renderer.draw(self.screen.canvas, self.world, self.animator, self.player_path, knowledge_items, skill_item, self.inspected_entity, self.inspected_item, nearby_piles)
+  File "C:\Users\Administrator\Desktop\项目\Porkball分支\game\renderer.py", line 1362, in draw
+    _draw_inspected_item_panel(surface, inspected_item)
+  File "C:\Users\Administrator\Desktop\项目\Porkball分支\game\renderer.py", line 1027, in _draw_inspected_item_panel
+    mat = MATERIALS[inspected_item["material"]]
+                    ~~~~~~~~~~~~~~^^^^^^^^^^^^
+TypeError: string indices must be integers, not 'str'
