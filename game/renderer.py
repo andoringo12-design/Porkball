@@ -1956,7 +1956,7 @@ def _draw_side_panel(surface, world, title, rows):
 
     if _side_scrollbar.max_scroll > 0:
         bar_w = 6
-        bar_x = panel_x + panel_w - bar_w - 4
+        bar_x = panel_x + 4
         _side_scrollbar.draw_track(surface, bar_x, list_y, bar_w, list_h)
 
     rect = _panel_rects.get("backpack")
