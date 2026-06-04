@@ -1984,8 +1984,8 @@ def _draw_side_panel(surface, world, title, rows):
             _item_hit_zones.append((bx, sy, arrow_w, line_h, section_key, "header"))
             if tag == "subheader":
                 _item_hit_zones.append((bx + arrow_w, sy, label.get_width() - arrow_w, line_h, section_key, "slot_header"))
-            else:
-                _item_hit_zones.append((bx + arrow_w, sy, label.get_width() - arrow_w, line_h, bp, "anatomy"))
+            elif bp is not None:
+                _item_hit_zones.append((bx + arrow_w, sy, label.get_width() - arrow_w, line_h, bp, "limb_header"))
         else:
             item_is_hidden = payload is not None and payload[0].get("_hidden", False)
             color = (180, 120, 200) if item_is_hidden else (200, 200, 220)
