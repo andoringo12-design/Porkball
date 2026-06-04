@@ -95,6 +95,8 @@ def is_panel_open(name):
 def get_panel_at(ix, iy):
     """从顶层往下找，返回第一个命中的面板名，或 None。"""
     for panel in reversed(_z_stack):
+        if panel == "side_menu":
+            return panel
         rect = _panel_rects.get(panel)
         if rect is None:
             continue
