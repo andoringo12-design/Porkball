@@ -1886,7 +1886,8 @@ def _draw_side_panel(surface, world, title, rows):
 
     list_y = panel_y + 36
     list_h = panel_h - 42
-    max_text_w = panel_w - 16
+    left_margin = 8
+    max_text_w = panel_w - 16 - left_margin
 
     visible_rows = []
     collapsed_depths = set()
@@ -1908,7 +1909,7 @@ def _draw_side_panel(surface, world, title, rows):
 
     if not visible_rows:
         empty = font.render("（空）", False, (140, 140, 160))
-        surface.blit(empty, (panel_x + 12, list_y))
+        surface.blit(empty, (panel_x + 12 + left_margin, list_y))
         return
 
     content_h = 0
@@ -1920,7 +1921,7 @@ def _draw_side_panel(surface, world, title, rows):
     _side_scrollbar.begin(content_h, list_h)
 
     old_clip = surface.get_clip()
-    clip_rect = pygame.Rect(panel_x + 8, list_y, max_text_w, list_h)
+    clip_rect = pygame.Rect(panel_x + 8 + left_margin, list_y, max_text_w, list_h)
     surface.set_clip(clip_rect)
 
     cy = list_y - _side_scrollbar.scroll_y
@@ -1930,7 +1931,7 @@ def _draw_side_panel(surface, world, title, rows):
             continue
         sy = cy
         indent = min(depth, 1) * 12
-        bx = panel_x + 6 + indent
+        bx = panel_x + 6 + left_margin + indent
         max_text_w_real = max_text_w - indent
         is_header = (tag is True or tag == "subheader")
         if is_header:
