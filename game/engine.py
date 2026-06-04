@@ -745,38 +745,51 @@ class Engine:
             items = [("拾取", "pickup"), ("持物", "equip_hand")]
             renderer.open_context_menu(ix, iy, items, target_item=item, target_ctx=ctx)
 
+    def _parse_slot_key(self, key):
+        """解析槽位 key 字符串，返回 (idx, slot_name, part) 或 None。
+        支持格式: limb_{idx}_{slot}, side_organ_{idx}_{slot}, side_equip_{idx}_{slot}"""
+        if not isinstance(key, str):
+            return None
+        for prefix, split_n in [("limb_", 2), ("side_organ_", 3), ("side_equip_", 3)]:
+            if key.startswith(prefix):
+                parts = key.split("_", split_n)
+                if len(parts) <= split_n:
+                    return None
+                idx = int(parts[split_n - 1])
+                slot_name = parts[split_n]
+                if 0 <= idx < len(self.world.player.anatomy):
+                    return idx, slot_name, self.world.player.anatomy[idx]
+        return None
+
     def _open_header_menu(self, menu_item, mx, my):
         p = self.world.player
         items = []
         if isinstance(menu_item, dict):
             hide_label = "显示" if menu_item.get("_hidden") else "隐藏"
             items.append((hide_label, "header_toggle_hide"))
-        elif isinstance(menu_item, str) and menu_item.startswith("limb_"):
-            parts = menu_item.split("_", 2)
-            idx = int(parts[1])
-            slot_name = parts[2]
-            part = p.anatomy[idx]
-            shape = SHAPES.get(part["shape"])
-            if shape:
-                sd = shape.get("slots", {}).get(slot_name, {})
-                if sd.get("max_items") == 1:
-                    sub = part.get(slot_name)
-                    slot_items = [sub] if sub else []
-                else:
-                    slot_items = part.get(slot_name, [])
-                any_hidden = any(s.get("_hidden") for s in slot_items)
-                hide_label = "显示" if any_hidden else "隐藏"
-                items.append((hide_label, "header_toggle_hide"))
+        elif isinstance(menu_item, str):
+            parsed = self._parse_slot_key(menu_item)
+            if parsed:
+                idx, slot_name, part = parsed
+                shape = SHAPES.get(part["shape"])
+                if shape:
+                    sd = shape.get("slots", {}).get(slot_name, {})
+                    if sd.get("max_items") == 1:
+                        sub = part.get(slot_name)
+                        slot_items = [sub] if sub else []
+                    else:
+                        slot_items = part.get(slot_name, [])
+                    any_hidden = any(s.get("_hidden") for s in slot_items)
+                    hide_label = "显示" if any_hidden else "隐藏"
+                    items.append((hide_label, "header_toggle_hide"))
         if items:
             renderer.open_context_menu(mx, my, items, target_item=menu_item, target_ctx="header")
 
     def _execute_context_command(self, cmd, item=None, ctx=None):
         if cmd == "header_toggle_hide":
-            if isinstance(item, str) and item.startswith("limb_"):
-                parts = item.split("_", 2)
-                idx = int(parts[1])
-                slot_name = parts[2]
-                part = self.world.player.anatomy[idx]
+            parsed = self._parse_slot_key(item)
+            if parsed:
+                idx, slot_name, part = parsed
                 shape = SHAPES.get(part["shape"])
                 if shape:
                     sd = shape.get("slots", {}).get(slot_name, {})
