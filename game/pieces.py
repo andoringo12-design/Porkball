@@ -67,6 +67,7 @@ def spawn_piece(world, template_name, x, y):
     torso.setdefault("器官", []).append(gut)
     piece.anatomy.append(torso)
     piece.anatomy.append(make_anatomy_part("移动肢体", "血肉", 0.3))
+    piece.anatomy.append(make_anatomy_part("移动肢体", "血肉", 0.3))
     piece.anatomy.append(make_anatomy_part("操作肢体", "血肉", 0.2))
     piece._scale_anatomy()
     world.entities.append(piece)
