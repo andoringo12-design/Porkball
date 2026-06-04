@@ -156,13 +156,11 @@ class Engine:
                 ix = mx // config.SCALE
                 iy = my // config.SCALE
 
-                self._press_start_time = 0
-                self._press_pixel = None
-                self._press_tile = None
-                self._long_press_triggered = False
-
-                if renderer._confirm_dialog is not None or renderer._context_menu is not None:
-                    renderer.route_press(ix, iy)
+                if renderer.route_press(ix, iy):
+                    self._press_start_time = 0
+                    self._press_pixel = None
+                    self._press_tile = None
+                    self._long_press_triggered = False
                     continue
 
                 btn_size = 20
