@@ -723,6 +723,11 @@ def _open_side_menu():
         "items": items,
     }
 
+    _panel_rects["side_menu"] = (menu_x, menu_y, menu_w, menu_h)
+    if "side_menu" in _z_stack:
+        _z_stack.remove("side_menu")
+    _z_stack.append("side_menu")
+
 
 def _draw_side_menu(surface):
     if _side_menu is None:
@@ -743,25 +748,11 @@ def _draw_side_menu(surface):
         color = (200, 220, 255) if is_active else (220, 220, 240)
         label = font.render(item["label"], False, color)
         surface.blit(label, (rx, ry + (rh - label.get_height()) // 2))
-        if is_active:
-            dot = font.render("•", False, (120, 200, 255))
-            surface.blit(dot, (rx - 12, ry + (rh - dot.get_height()) // 2))
 
 
 def route_click(ix, iy):
     """Z-stack 路由。返回 (consumed, action)。"""
     global _side_panel, _side_menu
-    if _side_menu is not None:
-        close_menu = True
-        for item in _side_menu["items"]:
-            rx, ry, rw, rh = item["rect"]
-            if rx <= ix <= rx + rw and ry <= iy <= ry + rh:
-                _side_panel = item["mode"]
-                close_menu = False
-                break
-        _side_menu = None
-        return (True, None)
-
     if _context_menu is not None:
         result = _handle_context_click(ix, iy)
         if result is not None:
@@ -787,6 +778,19 @@ def route_click(ix, iy):
         return (True, None)
 
     for panel in reversed(_z_stack):
+        # side_menu 顶层弹出菜单：不检查 rect，永远自己消耗点击
+        if panel == "side_menu":
+            if _side_menu:
+                for item in _side_menu["items"]:
+                    rx, ry, rw, rh = item["rect"]
+                    if rx <= ix <= rx + rw and ry <= iy <= ry + rh:
+                        _side_panel = item["mode"]
+                        break
+            _side_menu = None
+            if "side_menu" in _z_stack:
+                _z_stack.remove("side_menu")
+            return (True, None)
+
         rect = _panel_rects.get(panel)
         if rect is None:
             continue
