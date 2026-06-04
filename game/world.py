@@ -1,7 +1,7 @@
 import config
 from . import action_log
 from .pieces import spawn_piece
-from .item import make_item, make_anatomy_part, item_effective_size, item_has_tag
+from .item import make_item, item_effective_size, item_has_tag
 from .entity import find_organ
 from .shapes import SHAPES
 from .combat import apply_attack, select_attack_limb
@@ -353,7 +353,6 @@ class World:
 
     def spawn_player(self, x, y):
         self.player = spawn_piece(self, "Player", x, y)
-        self.player.anatomy.append(make_anatomy_part("操作肢体", "血肉", 0.2))
         self.player._scale_anatomy()
         self.player.nutrition_max = 250 * self.player.body_size
         self.player.nutrition = self.player.nutrition_max
