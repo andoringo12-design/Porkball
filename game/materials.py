@@ -15,7 +15,7 @@ MATERIALS = {
         "color": "#bbbbbf",
         "tags": {
             "金属": {},
-            "可溶解": {"媒介": ["高温", "酸"]},
+            "高温融化": {},
         },
         "hardness": 3,
         "toughness": 2,
@@ -36,7 +36,7 @@ MATERIALS = {
         "color": "#ff6200",
         "tags": {
             "金属": {},
-            "可溶解": {"媒介": ["高温", "酸"]},
+            "高温融化": {},
         },
         "hardness": 2.5,
         "toughness": 2,
@@ -89,6 +89,7 @@ MATERIALS = {
     "骨": {
         "color": "#fffae4",
         "tags": {
+            "有机": {},
             "生物组织": {},
         },
         "hardness": 1.2,
@@ -131,9 +132,10 @@ MATERIALS = {
         "tags": {
             "有机": {},
             "柔软": {},
+            "可燃": {},
         },
         "hardness": 0,
-        "toughness": 1.5,
+        "toughness": 1,
         "weight": 0.3,
     },
     "皮革": {
@@ -142,9 +144,10 @@ MATERIALS = {
             "有机": {},
             "生物组织": {},
             "柔软": {},
+            "可燃": {},
         },
         "hardness": 0,
-        "toughness": 2.0,
+        "toughness": 2,
         "weight": 0.5,
     },
 }
