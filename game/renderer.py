@@ -17,6 +17,73 @@ if sys.platform == "win32":
 
 _font = None
 
+class Scrollbar:
+    def __init__(self):
+        self.scroll_y = 0
+        self.dragging = False
+        self._track_rect = None
+        self._content_h = 0
+        self._view_h = 0
+
+    @property
+    def max_scroll(self):
+        return max(0, self._content_h - self._view_h)
+
+    def begin(self, content_h, view_h):
+        self._content_h = content_h
+        self._view_h = view_h
+        self.scroll_y = max(0, min(self.scroll_y, self.max_scroll))
+
+    def draw_track(self, surface, track_x, track_y, track_w, track_h):
+        if self.max_scroll <= 0:
+            self._track_rect = None
+            return
+        self._track_rect = (track_x, track_y, track_w, track_h)
+        bar_h = max(24, track_h * track_h // self._content_h)
+        bar_y = track_y + (track_h - bar_h) * self.scroll_y // self.max_scroll
+        pygame.draw.rect(surface, (60, 60, 70), (track_x, track_y, track_w, track_h), border_radius=3)
+        pygame.draw.rect(surface, (140, 140, 160), (track_x, bar_y, track_w, bar_h), border_radius=3)
+
+    def handle_down(self, ix, iy):
+        if self._track_rect is None:
+            return False
+        tx, ty, tw, th = self._track_rect
+        if not (tx <= ix <= tx + tw and ty <= iy <= ty + th):
+            return False
+        if self.max_scroll <= 0:
+            return False
+        bar_h = max(24, th * th // self._content_h)
+        bar_y = ty + (th - bar_h) * self.scroll_y // self.max_scroll
+        if bar_y <= iy <= bar_y + bar_h:
+            self.dragging = True
+        else:
+            click_ratio = (iy - ty - bar_h / 2) / (th - bar_h)
+            self.scroll_y = max(0, min(int(click_ratio * self.max_scroll), self.max_scroll))
+        return True
+
+    def handle_move(self, ix, iy):
+        if not self.dragging or self._track_rect is None:
+            return False
+        tx, ty, tw, th = self._track_rect
+        if self.max_scroll <= 0:
+            return False
+        bar_h = max(24, th * th // self._content_h)
+        ratio = (iy - ty - bar_h / 2) / (th - bar_h)
+        self.scroll_y = max(0, min(int(ratio * self.max_scroll), self.max_scroll))
+        return True
+
+    def handle_up(self):
+        was = self.dragging
+        self.dragging = False
+        return was
+
+    def wheel(self, delta):
+        if self.max_scroll <= 0:
+            return
+        self.scroll_y -= delta * 20
+        self.scroll_y = max(0, min(self.scroll_y, self.max_scroll))
+
+
 _OFFSETS = [
     (0, 0),
     (-3, -3),
@@ -30,9 +97,9 @@ _OFFSETS = [
 ]
 
 _item_hit_zones = []
-_inspected_scroll_y = 0
-_backpack_scroll_y = 0
-_side_scroll_y = 0
+_backpack_scrollbar = Scrollbar()
+_side_scrollbar = Scrollbar()
+_inspected_scrollbar = Scrollbar()
 _backpack_show_hidden = False
 _side_panel = "nearby"  # "nearby" | "organ" | "equipment" | "hidden"
 _side_menu = None  # { "items": [(label, mode), ...], "rect": (x,y,w,h), "chosen": bool }
@@ -47,12 +114,6 @@ _CONTEXT_MENU_GAP = 2
 
 _confirm_dialog = None
 
-# 用于外部判断的滚动条区域缓存
-_inspected_scrollbar_rect = None
-_inspected_scrollbar_content_h = 0
-_inspected_scrollbar_view_h = 0
-_inspected_scrollbar_max_scroll = 0
-_inspected_scrollbar_dragging = False
 _info_panel_close_rect = None
 _skill_slot_rect = None
 _skill_panel_rect = None
@@ -626,6 +687,12 @@ def route_press(ix, iy):
     """MOUSEBUTTONDOWN 时调用。返回 True 表示按下事件被 UI 模态框消耗（不穿透到地图）。"""
     if _side_menu is not None:
         return True
+    if _backpack_scrollbar.handle_down(ix, iy):
+        return True
+    if _side_scrollbar.handle_down(ix, iy):
+        return True
+    if _inspected_scrollbar.handle_down(ix, iy):
+        return True
     if _confirm_dialog is not None:
         return True
     if _context_menu is not None:
@@ -633,58 +700,21 @@ def route_press(ix, iy):
     return False
 
 
-def _handle_scrollbar_down(ix, iy):
-    global _inspected_scroll_y, _inspected_scrollbar_dragging
-    if _inspected_scrollbar_rect is None:
-        return
-    sx, sy, sw, sh = _inspected_scrollbar_rect
-    if not (sx <= ix <= sx + sw and sy <= iy <= sy + sh):
-        return
-    content_h = _inspected_scrollbar_content_h
-    view_h = _inspected_scrollbar_view_h
-    max_scroll = max(0, content_h - view_h)
-    if max_scroll <= 0:
-        return
-    bar_h = max(24, view_h * view_h // content_h)
-    bar_y = sy + (sh - bar_h) * _inspected_scroll_y // max_scroll
-    if bar_y <= iy <= bar_y + bar_h:
-        _inspected_scrollbar_dragging = True
-    else:
-        click_ratio = (iy - sy - bar_h / 2) / (sh - bar_h)
-        new_scroll = int(click_ratio * max_scroll)
-        _inspected_scroll_y = max(0, min(new_scroll, max_scroll))
-
-
 def handle_motion(ix, iy):
-    """由 engine 在 MOUSEMOTION 时调用。返回 True = 已消费。"""
-    global _inspected_scroll_y
-    if not _inspected_scrollbar_dragging:
-        return False
-    if _inspected_scrollbar_rect is None:
-        return False
-    sx, sy, sw, sh = _inspected_scrollbar_rect
-    content_h = _inspected_scrollbar_content_h
-    view_h = _inspected_scrollbar_view_h
-    max_scroll = max(0, content_h - view_h)
-    if max_scroll <= 0:
-        return False
-    bar_h = max(24, view_h * view_h // content_h)
-    ratio = (iy - sy - bar_h / 2) / (sh - bar_h)
-    new_scroll = int(ratio * max_scroll)
-    _inspected_scroll_y = max(0, min(new_scroll, max_scroll))
-    return True
+    if _backpack_scrollbar.handle_move(ix, iy):
+        return True
+    if _side_scrollbar.handle_move(ix, iy):
+        return True
+    if _inspected_scrollbar.handle_move(ix, iy):
+        return True
+    return False
 
 
 def handle_release():
-    """由 engine 在 MOUSEBUTTONUP 时调用。返回 True = 拖拽刚结束。"""
-    global _inspected_scrollbar_dragging
-    was = _inspected_scrollbar_dragging
-    _inspected_scrollbar_dragging = False
-    return was
-
-
-def get_inspected_max_scroll():
-    return _inspected_scrollbar_max_scroll
+    r1 = _backpack_scrollbar.handle_up()
+    r2 = _side_scrollbar.handle_up()
+    r3 = _inspected_scrollbar.handle_up()
+    return r1 or r2 or r3
 
 
 _SIDE_MENU_ITEMS = [
@@ -1376,8 +1406,7 @@ def _draw_path_line(surface, path, ox, oy, ts, player_pixel=None):
 
 
 def _draw_info_panel(surface, raw_lines, texture=None):
-    global _inspected_scroll_y, _inspected_panel_rect, _inspected_scrollbar_rect
-    global _inspected_scrollbar_content_h, _inspected_scrollbar_view_h
+    global _inspected_panel_rect
     global _info_panel_close_rect
     font = _get_font()
     ts = config.TILE_SIZE
@@ -1405,8 +1434,6 @@ def _draw_info_panel(surface, raw_lines, texture=None):
     content_h = len(wrapped) * line_h
     panel_h = config.INTERNAL_HEIGHT - 8
     view_h = panel_h - 16 - top_h
-    _inspected_scrollbar_content_h = content_h
-    _inspected_scrollbar_view_h = view_h
 
     px = ts
     py = 4
@@ -1415,10 +1442,7 @@ def _draw_info_panel(surface, raw_lines, texture=None):
 
     _inspected_panel_rect = (px, py, panel_w, panel_h)
 
-    max_scroll = max(0, content_h - view_h)
-    global _inspected_scrollbar_max_scroll
-    _inspected_scrollbar_max_scroll = max_scroll
-    _inspected_scroll_y = max(0, min(_inspected_scroll_y, max_scroll))
+    _inspected_scrollbar.begin(content_h, view_h)
 
     pygame.draw.rect(surface, (30, 30, 40), (px, py, panel_w, panel_h), border_radius=6)
     pygame.draw.rect(surface, (80, 80, 100), (px, py, panel_w, panel_h), 1, border_radius=6)
@@ -1445,7 +1469,7 @@ def _draw_info_panel(surface, raw_lines, texture=None):
     surface.set_clip(clip_rect)
 
     for idx, (text, item) in enumerate(wrapped):
-        sy = py + 8 + top_h + idx * line_h - _inspected_scroll_y
+        sy = py + 8 + top_h + idx * line_h - _inspected_scrollbar.scroll_y
         s = font.render(text, False, (220, 220, 240))
         surface.blit(s, (px + 8, sy))
         if item is not None:
@@ -1456,18 +1480,12 @@ def _draw_info_panel(surface, raw_lines, texture=None):
     bar_w = 6
     bar_x = px + panel_w - bar_w - 2
     track_y = py + 8 + top_h
-    _inspected_scrollbar_rect = (bar_x, track_y, bar_w, view_h)
-    if max_scroll > 0:
-        bar_h = max(24, view_h * view_h // content_h)
-        bar_y = track_y + (view_h - bar_h) * _inspected_scroll_y // max_scroll
-        pygame.draw.rect(surface, (60, 60, 70), (bar_x, track_y, bar_w, view_h), border_radius=3)
-        pygame.draw.rect(surface, (140, 140, 160), (bar_x, bar_y, bar_w, bar_h), border_radius=3)
+    _inspected_scrollbar.draw_track(surface, bar_x, track_y, bar_w, view_h)
     _panel_rects["inspect"] = (px, py, panel_w, panel_h)
 
 
 def _draw_skill_panel(surface, skill_item=None):
-    global _inspected_scroll_y, _inspected_panel_rect, _inspected_scrollbar_rect
-    global _inspected_scrollbar_content_h, _inspected_scrollbar_view_h
+    global _inspected_panel_rect
     global _skill_slot_rect, _skill_panel_rect, _skill_close_rect
     iw = config.INTERNAL_WIDTH
     ih = config.INTERNAL_HEIGHT
@@ -1717,13 +1735,13 @@ def _draw_backpack_ui(surface, world):
         else:
             content_h += line_h
     max_scroll = max(0, content_h - list_h)
-    _backpack_scroll_y = max(0, min(_backpack_scroll_y, max_scroll))
+    _backpack_scrollbar.begin(content_h, list_h)
 
     old_clip = surface.get_clip()
     clip_rect = pygame.Rect(panel_x + 8, list_y, max_text_w, list_h)
     surface.set_clip(clip_rect)
 
-    cy = list_y - _backpack_scroll_y
+    cy = list_y - _backpack_scrollbar.scroll_y
     for text, payload, tag, depth, section_key in visible_rows:
         if tag == "spacer_half":
             cy += line_h // 2
@@ -1790,11 +1808,8 @@ def _draw_backpack_ui(surface, world):
 
     if max_scroll > 0:
         bar_w = 6
-        bar_h = max(24, list_h * list_h // content_h)
-        bar_y = list_y + (list_h - bar_h) * _backpack_scroll_y // max_scroll
         bar_x = panel_x + panel_w - bar_w - 4
-        pygame.draw.rect(surface, (60, 60, 70), (bar_x, list_y, bar_w, list_h), border_radius=3)
-        pygame.draw.rect(surface, (140, 140, 160), (bar_x, bar_y, bar_w, bar_h), border_radius=3)
+        _backpack_scrollbar.draw_track(surface, bar_x, list_y, bar_w, list_h)
 
 
 def _build_nearby_rows(nearby_piles):
@@ -1903,15 +1918,13 @@ def _draw_side_panel(surface, world, title, rows):
             content_h += line_h // 2
         else:
             content_h += line_h
-    max_scroll = max(0, content_h - list_h)
-    global _side_scroll_y
-    _side_scroll_y = max(0, min(_side_scroll_y, max_scroll))
+    _side_scrollbar.begin(content_h, list_h)
 
     old_clip = surface.get_clip()
     clip_rect = pygame.Rect(panel_x + 8, list_y, max_text_w, list_h)
     surface.set_clip(clip_rect)
 
-    cy = list_y - _side_scroll_y
+    cy = list_y - _side_scrollbar.scroll_y
     for text, payload, tag, depth, section_key in visible_rows:
         if tag == "spacer_half":
             cy += line_h // 2
@@ -1942,13 +1955,10 @@ def _draw_side_panel(surface, world, title, rows):
 
     surface.set_clip(old_clip)
 
-    if max_scroll > 0:
+    if _side_scrollbar.max_scroll > 0:
         bar_w = 6
-        bar_h = max(24, list_h * list_h // content_h)
-        bar_y = list_y + (list_h - bar_h) * _side_scroll_y // max_scroll
         bar_x = panel_x + panel_w - bar_w - 4
-        pygame.draw.rect(surface, (60, 60, 70), (bar_x, list_y, bar_w, list_h), border_radius=3)
-        pygame.draw.rect(surface, (140, 140, 160), (bar_x, bar_y, bar_w, bar_h), border_radius=3)
+        _side_scrollbar.draw_track(surface, bar_x, list_y, bar_w, list_h)
 
     rect = _panel_rects.get("backpack")
     if rect:

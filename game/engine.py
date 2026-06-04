@@ -99,11 +99,9 @@ class Engine:
                     continue
                 if renderer.is_panel_open("backpack") and not (self.inspected_entity or self.inspected_item):
                     if renderer._side_panel != "hidden":
-                        renderer._side_scroll_y -= event.y * 20
-                        if renderer._side_scroll_y < 0:
-                            renderer._side_scroll_y = 0
+                        renderer._side_scrollbar.wheel(event.y)
                     else:
-                        renderer._backpack_scroll_y -= event.y * 20
+                        renderer._backpack_scrollbar.wheel(event.y)
                     continue
                 if renderer.is_panel_open("skill") or renderer.is_panel_open("knowledge"):
                     if renderer.is_panel_open("knowledge"):
@@ -111,20 +109,10 @@ class Engine:
                         if renderer._knowledge_scroll_y < 0:
                             renderer._knowledge_scroll_y = 0
                     else:
-                        renderer._inspected_scroll_y -= event.y * 20
-                        ms = renderer.get_inspected_max_scroll()
-                        if renderer._inspected_scroll_y < 0:
-                            renderer._inspected_scroll_y = 0
-                        elif renderer._inspected_scroll_y > ms:
-                            renderer._inspected_scroll_y = ms
+                        renderer._inspected_scrollbar.wheel(event.y)
                     continue
                 if self.inspected_entity or self.inspected_item:
-                    renderer._inspected_scroll_y -= event.y * 20
-                    ms = renderer.get_inspected_max_scroll()
-                    if renderer._inspected_scroll_y < 0:
-                        renderer._inspected_scroll_y = 0
-                    elif renderer._inspected_scroll_y > ms:
-                        renderer._inspected_scroll_y = ms
+                    renderer._inspected_scrollbar.wheel(event.y)
                     continue
 
             if event.type == pygame.KEYDOWN and renderer.is_input_active():
@@ -187,7 +175,7 @@ class Engine:
                     else:
                         renderer.clear_panels()
                         renderer.push_panel("backpack")
-                        renderer._backpack_scroll_y = 0
+                        renderer._backpack_scrollbar.scroll_y = 0
                     self._clear_inspection()
                     renderer.close_context_menu()
                     continue
@@ -624,7 +612,7 @@ class Engine:
                         piece = self._get_piece_at(tx, ty)
                         if piece:
                             if self.inspected_entity is not piece:
-                                renderer._inspected_scroll_y = 0
+                                renderer._inspected_scrollbar.scroll_y = 0
                             self.inspected_entity = piece
                             renderer.push_panel("inspect")
                             self._long_press_triggered = True
@@ -653,7 +641,7 @@ class Engine:
     def _clear_inspection(self):
         self.inspected_entity = None
         self.inspected_item = None
-        renderer._inspected_scroll_y = 0
+        renderer._inspected_scrollbar.scroll_y = 0
         renderer._info_panel_close_rect = None
         if renderer.is_panel_open("inspect"):
             renderer.pop_panel("inspect")

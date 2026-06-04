@@ -25,7 +25,7 @@ log("=== 1. 附近面板 (有物品堆时) ===")
 renderer._side_panel = "nearby"
 e.draw()
 log(f"  backpack_rect: {renderer._panel_rects.get('backpack')}")
-log(f"  _side_scroll_y: {renderer._side_scroll_y}")
+log(f"  _side_scrollbar.scroll_y: {renderer._side_scrollbar.scroll_y}")
 log(f"  _item_hit_zones 数量: {len(renderer._item_hit_zones)}")
 log("  绘制 OK")
 
