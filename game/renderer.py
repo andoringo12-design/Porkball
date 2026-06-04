@@ -1835,18 +1835,20 @@ def _build_organ_rows(world):
                 item = part.get(slot_name)
                 if item is None:
                     continue
+                sub_names = slot_def.get("tags", {}).get("子名", [])
+                slot_label = part_name + sub_names[0] if sub_names else slot_name
                 if slot_def.get("max_items") == 1:
                     if not _backpack_show_hidden and item.get("_hidden"):
                         continue
                     sub_key = f"side_organ_{idx}_{slot_name}"
-                    rows.append((slot_name, None, "subheader", 1, sub_key))
+                    rows.append((slot_label, None, "subheader", 1, sub_key))
                     rows.append((item_label(item), (item, "anatomy"), False, 2, None))
                 else:
                     visible_subs = [s for s in item if _backpack_show_hidden or not s.get("_hidden")]
                     if not visible_subs:
                         continue
                     sub_key = f"side_organ_{idx}_{slot_name}"
-                    rows.append((slot_name, None, "subheader", 1, sub_key))
+                    rows.append((slot_label, None, "subheader", 1, sub_key))
                     for sub in visible_subs:
                         rows.append((item_label(sub), (sub, "anatomy"), False, 2, None))
     return rows
@@ -1873,8 +1875,10 @@ def _build_equipment_rows(world):
             item = part.get(slot_name)
             if item and not _backpack_show_hidden and item.get("_hidden"):
                 continue
+            sub_names = slot_def.get("tags", {}).get("子名", [])
+            slot_label = part_name + sub_names[0] if sub_names else slot_name
             sub_key = f"side_equip_{idx}_{slot_name}"
-            rows.append((slot_name, None, "subheader", 1, sub_key))
+            rows.append((slot_label, None, "subheader", 1, sub_key))
             if item:
                 rows.append((item_label(item), (item, "anatomy"), False, 2, None))
             else:
