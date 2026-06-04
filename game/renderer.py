@@ -621,6 +621,8 @@ def get_item_at(ix, iy):
 
 def route_press(ix, iy):
     """MOUSEBUTTONDOWN 时调用。返回 True 表示按下事件被 UI 模态框消耗（不穿透到地图）。"""
+    if _side_menu is not None:
+        return True
     if _confirm_dialog is not None:
         return True
     if _context_menu is not None:
