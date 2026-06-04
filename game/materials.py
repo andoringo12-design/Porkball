@@ -126,4 +126,25 @@ MATERIALS = {
         "toughness": 0,
         "weight": 0,
     },
+    "亚麻布": {
+        "color": "#e8dcc8",
+        "tags": {
+            "有机": {},
+            "柔软": {},
+        },
+        "hardness": 0,
+        "toughness": 1.5,
+        "weight": 0.3,
+    },
+    "皮革": {
+        "color": "#8b6f47",
+        "tags": {
+            "有机": {},
+            "生物组织": {},
+            "柔软": {},
+        },
+        "hardness": 0,
+        "toughness": 2.0,
+        "weight": 0.5,
+    },
 }
