@@ -1671,39 +1671,6 @@ def _draw_backpack_ui(surface, world):
                 continue
             rows.append((item_label(item), (item, "inventory"), False, 1, None))
 
-    for idx, part in enumerate(world.player.anatomy):
-        pshape = SHAPES.get(part["shape"])
-        if not pshape:
-            continue
-        if not _backpack_show_hidden and part.get("_hidden"):
-            continue
-        has_content = any(
-            part.get(sn) is not None
-            for sn in pshape.get("slots", {})
-        )
-        if not has_content:
-            continue
-        slot_items = []
-        for sn, sd in pshape.get("slots", {}).items():
-            sub = part.get(sn)
-            if sub is not None:
-                if sd.get("max_items") == 1:
-                    if _backpack_show_hidden or not sub.get("_hidden"):
-                        slot_items.append((sn, sub, True))
-                else:
-                    for s in sub:
-                        if _backpack_show_hidden or not s.get("_hidden"):
-                            slot_items.append((sn, s, False))
-        rows.append((part.get("_name") or f"{pshape['name'] if pshape else part['shape']}{idx+1}", None, True, 0, f"limb_{idx}"))
-        rows.append((None, None, "spacer_half", 1, None))
-        for sn, s, is_single in slot_items:
-            sd = pshape.get("slots", {}).get(sn, {})
-            sub_names = sd.get("tags", {}).get("子名", [])
-            part_name = part.get("_name") or f"{pshape['name']}{idx+1}"
-            header_text = part_name + sub_names[0] if sub_names else sn
-            rows.append((header_text, None, "subheader", 1, f"limb_{idx}_{sn}"))
-            rows.append((item_label(s), (s, "anatomy"), False, 2, None))
-
     visible_rows = []
     collapsed_depths = set()
     for text, payload, tag, depth, section_key in rows:
