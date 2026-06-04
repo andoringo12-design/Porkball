@@ -1632,7 +1632,6 @@ def _draw_toggle_pane(surface):
 
 
 def _draw_backpack_ui(surface, world):
-    global _backpack_scroll_y
     iw = config.INTERNAL_WIDTH
     ih = config.INTERNAL_HEIGHT
     font = _get_font()
@@ -1806,7 +1805,7 @@ def _draw_backpack_ui(surface, world):
 
     surface.set_clip(old_clip)
 
-    if max_scroll > 0:
+    if _backpack_scrollbar.max_scroll > 0:
         bar_w = 6
         bar_x = panel_x + panel_w - bar_w - 4
         _backpack_scrollbar.draw_track(surface, bar_x, list_y, bar_w, list_h)
