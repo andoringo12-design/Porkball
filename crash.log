@@ -3,9 +3,9 @@ Traceback (most recent call last):
     main()
   File "C:\Users\Administrator\Desktop\项目\Porkball分支\main.py", line 10, in main
     engine.run()
-  File "C:\Users\Administrator\Desktop\项目\Porkball分支\game\engine.py", line 1019, in run
+  File "C:\Users\Administrator\Desktop\项目\Porkball分支\game\engine.py", line 1032, in run
     self.draw()
-  File "C:\Users\Administrator\Desktop\项目\Porkball分支\game\engine.py", line 1012, in draw
+  File "C:\Users\Administrator\Desktop\项目\Porkball分支\game\engine.py", line 1025, in draw
     renderer.draw(self.screen.canvas, self.world, self.animator, self.player_path, knowledge_items, skill_item, self.inspected_entity, self.inspected_item, nearby_piles)
   File "C:\Users\Administrator\Desktop\项目\Porkball分支\game\renderer.py", line 1362, in draw
     _draw_inspected_item_panel(surface, inspected_item)

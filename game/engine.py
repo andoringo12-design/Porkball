@@ -599,7 +599,7 @@ class Engine:
                 if self._press_pixel:
                     ix, iy = self._press_pixel
                     item, ctx = renderer.get_item_at(ix, iy)
-                    if item:
+                    if item and ctx not in ("slot_header", "header"):
                         self.inspected_item = item
                         renderer.push_panel("inspect")
                         self._long_press_triggered = True
