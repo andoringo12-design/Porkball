@@ -33,7 +33,9 @@ _item_hit_zones = []
 _inspected_scroll_y = 0
 _backpack_scroll_y = 0
 _backpack_show_hidden = False
-_show_nearby = True
+_side_panel = "nearby"  # "nearby" | "organ" | "equipment" | "hidden"
+_side_menu = None  # { "items": [(label, mode), ...], "rect": (x,y,w,h), "chosen": bool }
+_side_menu_rect = None
 _nearby_toggle_rect = None
 _weight_panel_rect = None
 _inspected_panel_rect = None
@@ -66,6 +68,11 @@ _panel_rects = {}  # {panel_name: (x, y, w, h)}
 def push_panel(name):
     if name in _z_stack:
         _z_stack.remove(name)
+    if name == "backpack":
+        # weight_bar 永远排在 backpack 前面（底层）
+        if "weight_bar" in _z_stack:
+            _z_stack.remove("weight_bar")
+        _z_stack.append("weight_bar")
     _z_stack.append(name)
 
 
@@ -73,6 +80,8 @@ def pop_panel(name):
     if name in _z_stack:
         idx = _z_stack.index(name)
         del _z_stack[idx:]
+    if name == "backpack" and "weight_bar" in _z_stack:
+        _z_stack.remove("weight_bar")
 
 
 def clear_panels():
@@ -673,9 +682,86 @@ def get_inspected_max_scroll():
     return _inspected_scrollbar_max_scroll
 
 
+_SIDE_MENU_ITEMS = [
+    ("附近物品", "nearby"),
+    ("器官面板", "organ"),
+    ("装备面板", "equipment"),
+    ("隐藏侧栏", "hidden"),
+]
+
+
+def _open_side_menu():
+    global _side_menu
+    font = _get_font()
+    pad = 4
+    line_h = font.get_height() + 1
+
+    if not _nearby_toggle_rect:
+        return
+    bx, by, bw, bh = _nearby_toggle_rect
+    menu_x = bx
+    menu_y = by - len(_SIDE_MENU_ITEMS) * line_h - pad * 2 - 4
+
+    item_w = max(font.render(l, False, (0, 0, 0)).get_width() for l, _ in _SIDE_MENU_ITEMS) + pad * 2 + 4
+    menu_w = item_w + pad * 2
+    menu_h = len(_SIDE_MENU_ITEMS) * line_h + pad * 2
+
+    items = []
+    for i, (label, mode) in enumerate(_SIDE_MENU_ITEMS):
+        sy = menu_y + pad + i * line_h
+        items.append({
+            "rect": (menu_x + pad, sy, menu_w - pad * 2, line_h),
+            "label": label,
+            "mode": mode,
+        })
+
+    _side_menu = {
+        "menu_x": menu_x,
+        "menu_y": menu_y,
+        "menu_w": menu_w,
+        "menu_h": menu_h,
+        "items": items,
+    }
+
+
+def _draw_side_menu(surface):
+    if _side_menu is None:
+        return
+    font = _get_font()
+    pad = 4
+    mx = _side_menu["menu_x"]
+    my = _side_menu["menu_y"]
+    mw = _side_menu["menu_w"]
+    mh = _side_menu["menu_h"]
+
+    pygame.draw.rect(surface, (45, 45, 55), (mx, my, mw, mh), border_radius=4)
+    pygame.draw.rect(surface, (140, 140, 160), (mx, my, mw, mh), 1, border_radius=4)
+
+    for item in _side_menu["items"]:
+        rx, ry, rw, rh = item["rect"]
+        is_active = _side_panel == item["mode"]
+        color = (200, 220, 255) if is_active else (220, 220, 240)
+        label = font.render(item["label"], False, color)
+        surface.blit(label, (rx, ry + (rh - label.get_height()) // 2))
+        if is_active:
+            dot = font.render("•", False, (120, 200, 255))
+            surface.blit(dot, (rx - 12, ry + (rh - dot.get_height()) // 2))
+
+
 def route_click(ix, iy):
     """Z-stack 路由。返回 (consumed, action)。"""
-    global _show_nearby
+    global _side_panel, _side_menu
+    if _side_menu is not None:
+        close_menu = True
+        for item in _side_menu["items"]:
+            rx, ry, rw, rh = item["rect"]
+            if rx <= ix <= rx + rw and ry <= iy <= ry + rh:
+                _side_panel = item["mode"]
+                close_menu = False
+                break
+        _side_menu = None
+        return (True, None)
+
     if _context_menu is not None:
         result = _handle_context_click(ix, iy)
         if result is not None:
@@ -708,16 +794,19 @@ def route_click(ix, iy):
         if not (px <= ix <= px + pw and py <= iy <= py + ph):
             continue
 
+        # weight_bar 总是由自己处理，不参与 close_top 逻辑
+        if panel == "weight_bar":
+            if _nearby_toggle_rect:
+                bx, by, bw, bh = _nearby_toggle_rect
+                if bx <= ix <= bx + bw and by <= iy <= by + bh:
+                    _open_side_menu()
+            return (True, None)
+
         # 命中的不是最上层面板 → 关掉上层的面板（不处理本次点击）
         if panel != _z_stack[-1]:
             return (True, ("close_top", _z_stack[-1]))
 
         if panel == "backpack":
-            if _nearby_toggle_rect:
-                bx, by, bw, bh = _nearby_toggle_rect
-                if bx <= ix <= bx + bw and by <= iy <= by + bh:
-                    _show_nearby = not _show_nearby
-                    return (True, None)
             for x, y, w, h, item, ctx in _item_hit_zones:
                 if ctx == "toggle" and x <= ix <= x + w and y <= iy <= y + h:
                     return (True, _handle_backpack_click(ix, iy))
@@ -749,15 +838,6 @@ def route_click(ix, iy):
             item, ctx = get_item_at(ix, iy)
             if ctx == "info_panel" and item:
                 return (True, ("inspect_item", item))
-            return (True, None)
-
-    if _weight_panel_rect:
-        wx, wy, ww, wh = _weight_panel_rect
-        if wx <= ix <= wx + ww and wy <= iy <= wy + wh:
-            if _nearby_toggle_rect:
-                bx, by, bw, bh = _nearby_toggle_rect
-                if bx <= ix <= bx + bw and by <= iy <= by + bh:
-                    _show_nearby = not _show_nearby
             return (True, None)
 
     if _z_stack:
@@ -1041,11 +1121,13 @@ def _draw_inspected_item_panel(surface, inspected_item):
 
 
 def draw(surface, world, animator=None, player_path=None, knowledge_items=None, skill_item=None, inspected_entity=None, inspected_item=None, nearby_piles=None):
-    global _item_hit_zones, _inspected_panel_rect, _info_panel_close_rect, _skill_close_rect
+    global _item_hit_zones, _inspected_panel_rect, _info_panel_close_rect, _skill_close_rect, _weight_panel_rect, _nearby_toggle_rect
     _item_hit_zones = []
     _inspected_panel_rect = None
     _info_panel_close_rect = None
     _skill_close_rect = None
+    _weight_panel_rect = None
+    _nearby_toggle_rect = None
     _panel_rects.clear()
 
     ts = config.TILE_SIZE
@@ -1219,9 +1301,21 @@ def draw(surface, world, animator=None, player_path=None, knowledge_items=None, 
     for panel in _z_stack:
         if panel == "backpack":
             _draw_backpack_ui(surface, world)
-            if _show_nearby and nearby_piles:
+            if _side_panel == "nearby" and nearby_piles:
                 _draw_nearby_piles_ui(surface, world, nearby_piles)
                 _draw_toggle_pane(surface)
+                rect = _panel_rects.get("backpack")
+                if rect:
+                    px, py, pw, ph = rect
+                    _panel_rects["backpack"] = (4, py, pw + (px - 4), ph)
+            elif _side_panel == "organ":
+                _draw_organ_panel(surface, world)
+                rect = _panel_rects.get("backpack")
+                if rect:
+                    px, py, pw, ph = rect
+                    _panel_rects["backpack"] = (4, py, pw + (px - 4), ph)
+            elif _side_panel == "equipment":
+                _draw_equipment_panel(surface, world)
                 rect = _panel_rects.get("backpack")
                 if rect:
                     px, py, pw, ph = rect
@@ -1239,6 +1333,9 @@ def draw(surface, world, animator=None, player_path=None, knowledge_items=None, 
 
     if _context_menu is not None:
         _draw_context_menu(surface)
+
+    if _side_menu is not None:
+        _draw_side_menu(surface)
 
     if _confirm_dialog is not None:
         _draw_confirm_dialog(surface)
@@ -1766,6 +1863,106 @@ def _draw_nearby_piles_ui(surface, world, nearby_piles):
     surface.set_clip(old_clip)
 
 
+def _draw_organ_panel(surface, world):
+    font = _get_font()
+    iw = config.INTERNAL_WIDTH
+    ih = config.INTERNAL_HEIGHT
+    line_h = font.get_height() + 1
+    panel_w = iw // 2 - 4
+    panel_x = 4
+    panel_y = 4
+    panel_h = ih - 30
+
+    pygame.draw.rect(surface, (30, 30, 40), (panel_x, panel_y, panel_w, panel_h), border_radius=8)
+    pygame.draw.rect(surface, (80, 80, 100), (panel_x, panel_y, panel_w, panel_h), 2, border_radius=8)
+
+    title = font.render("器官", False, (220, 220, 240))
+    surface.blit(title, (panel_x + 8, panel_y + 10))
+
+    cy = panel_y + 36
+    for part in world.player.anatomy:
+        shape_name = part.get("shape", "?")
+        part_name = part.get("_name") or shape_name
+        label = font.render(part_name, False, (180, 200, 220))
+        surface.blit(label, (panel_x + 8, cy))
+        cy += line_h
+
+        for slot_key in ("持物", "装备_0", "装备_1", "装备_2", "镀层", "骨_0", "骨_1"):
+            item = part.get(slot_key)
+            if item is not None:
+                text = f"  {slot_key}: {item.get('shape','?')}"
+                label = font.render(text, False, (160, 160, 180))
+                surface.blit(label, (panel_x + 8, cy))
+                cy += line_h
+
+        organs = part.get("器官", [])
+        for organ in organs:
+            text = f"  器官: {organ.get('shape','?')}"
+            label = font.render(text, False, (160, 160, 180))
+            surface.blit(label, (panel_x + 8, cy))
+            cy += line_h
+
+        cy += 4
+
+    old_clip = surface.get_clip()
+    clip_rect = pygame.Rect(panel_x + 8, panel_y + 36, panel_w - 16, panel_h - 42)
+    surface.set_clip(clip_rect)
+    surface.set_clip(old_clip)
+
+
+def _draw_equipment_panel(surface, world):
+    font = _get_font()
+    iw = config.INTERNAL_WIDTH
+    ih = config.INTERNAL_HEIGHT
+    line_h = font.get_height() + 1
+    panel_w = iw // 2 - 4
+    panel_x = 4
+    panel_y = 4
+    panel_h = ih - 30
+
+    pygame.draw.rect(surface, (30, 30, 40), (panel_x, panel_y, panel_w, panel_h), border_radius=8)
+    pygame.draw.rect(surface, (80, 80, 100), (panel_x, panel_y, panel_w, panel_h), 2, border_radius=8)
+
+    title = font.render("装备", False, (220, 220, 240))
+    surface.blit(title, (panel_x + 8, panel_y + 10))
+
+    from .shapes import SHAPES
+
+    cy = panel_y + 36
+    for part in world.player.anatomy:
+        shape_def = SHAPES.get(part["shape"])
+        if not shape_def:
+            continue
+        slots = shape_def.get("slots", {})
+        has_equipment = any(
+            s.get("group") == "装备" for s in slots.values()
+        )
+        if not has_equipment:
+            continue
+
+        part_name = part.get("_name") or part["shape"]
+        label = font.render(part_name, False, (180, 200, 220))
+        surface.blit(label, (panel_x + 8, cy))
+        cy += line_h
+
+        for slot_name, slot_def in slots.items():
+            if slot_def.get("group") != "装备":
+                continue
+            item = part.get(slot_name)
+            item_label_text = f"  {slot_name}: {item.get('shape','?')}" if item else f"  {slot_name}: (空)"
+            color = (180, 180, 200) if item else (120, 120, 140)
+            label = font.render(item_label_text, False, color)
+            surface.blit(label, (panel_x + 8, cy))
+            cy += line_h
+
+        cy += 4
+
+    old_clip = surface.get_clip()
+    clip_rect = pygame.Rect(panel_x + 8, panel_y + 36, panel_w - 16, panel_h - 42)
+    surface.set_clip(clip_rect)
+    surface.set_clip(old_clip)
+
+
 def _draw_weight_panel(surface, world):
     font = _get_font()
     iw = config.INTERNAL_WIDTH
@@ -1795,15 +1992,16 @@ def _draw_weight_panel(surface, world):
     btn_y = panel_y + (panel_h - btn_size) // 2
     _nearby_toggle_rect = (btn_x, btn_y, btn_size, btn_size)
 
-    btn_color = (60, 60, 85) if _show_nearby else (45, 45, 60)
+    _panel_rects["weight_bar"] = _weight_panel_rect
+
+    btn_color = (60, 60, 85)
     pygame.draw.rect(surface, btn_color, (btn_x, btn_y, btn_size, btn_size), border_radius=4)
     pygame.draw.rect(surface, (100, 100, 130), (btn_x, btn_y, btn_size, btn_size), 1, border_radius=4)
 
-    arrow = "◄" if _show_nearby else "►"
-    arrow_render = font.render(arrow, False, (180, 180, 200))
-    ax = btn_x + (btn_size - arrow_render.get_width()) // 2
-    ay = btn_y + (btn_size - arrow_render.get_height()) // 2
-    surface.blit(arrow_render, (ax, ay))
+    m_label = font.render("M", False, (180, 180, 200))
+    mx = btn_x + (btn_size - m_label.get_width()) // 2
+    my = btn_y + (btn_size - m_label.get_height()) // 2
+    surface.blit(m_label, (mx, my))
 
 
 def _draw_giant_cells(surface, world, animator, ox, oy, ts, iw, ih):
