@@ -1831,14 +1831,14 @@ def _build_organ_rows(world):
         if shape_def:
             for slot_name, slot_def in shape_def.get("slots", {}).items():
                 item = part.get(slot_name)
+                sub_key = f"side_organ_{idx}_{slot_name}"
+                rows.append((slot_name, None, "subheader", 1, sub_key))
                 if item is not None:
                     if slot_def.get("max_items") == 1:
-                        label = "  " + slot_name + ": " + item_label(item)
-                        rows.append((label, (item, "anatomy"), False, 1, None))
+                        rows.append((item_label(item), (item, "anatomy"), False, 2, None))
                     else:
                         for sub in item:
-                            label = "  " + slot_name + ": " + item_label(sub)
-                            rows.append((label, (sub, "anatomy"), False, 1, None))
+                            rows.append((item_label(sub), (sub, "anatomy"), False, 2, None))
     return rows
 
 
@@ -1859,12 +1859,12 @@ def _build_equipment_rows(world):
             if slot_def.get("group") != "装备":
                 continue
             item = part.get(slot_name)
+            sub_key = f"side_equip_{idx}_{slot_name}"
+            rows.append((slot_name, None, "subheader", 1, sub_key))
             if item:
-                label = "  " + slot_name + ": " + item_label(item)
-                rows.append((label, (item, "anatomy"), False, 1, None))
+                rows.append((item_label(item), (item, "anatomy"), False, 2, None))
             else:
-                label = "  " + slot_name + ": (空)"
-                rows.append((label, None, False, 1, None))
+                rows.append(("(空)", None, False, 2, None))
     return rows
 
 
@@ -1935,14 +1935,42 @@ def _draw_side_panel(surface, world, title, rows):
         max_text_w_real = max_text_w - indent
         is_header = (tag is True or tag == "subheader")
         if is_header:
+            has_hidden = False
+            if section_key and (section_key.startswith("side_organ_") or section_key.startswith("side_equip_")):
+                parts = section_key.split("_", 3)
+                if len(parts) >= 3:
+                    try:
+                        aidx = int(parts[2])
+                        if 0 <= aidx < len(world.player.anatomy):
+                            part = world.player.anatomy[aidx]
+                            if len(parts) == 4:
+                                slot_name = parts[3]
+                                shape = SHAPES.get(part["shape"])
+                                if shape:
+                                    sd = shape.get("slots", {}).get(slot_name, {})
+                                    if sd.get("max_items") == 1:
+                                        sub = part.get(slot_name)
+                                        has_hidden = sub and sub.get("_hidden", False)
+                                    else:
+                                        slot_items = part.get(slot_name, [])
+                                        has_hidden = any(s.get("_hidden") for s in slot_items)
+                            else:
+                                has_hidden = part.get("_hidden", False)
+                    except ValueError:
+                        pass
+            header_color = (200, 150, 220) if has_hidden else (160, 160, 200)
             collapsed = section_key and section_key in _backpack_collapsed
             arrow = "+ " if collapsed else "- "
-            label = font.render(arrow + text, False, (160, 160, 200))
+            label = font.render(arrow + text, False, header_color)
             bar_w = min(label.get_width() + 8, max_text_w_real)
             bar_y = sy + label.get_height() - 1
             pygame.draw.rect(surface, (70, 70, 100), (bx, bar_y, bar_w, 2))
             arrow_w = font.render(arrow, False, (0, 0, 0)).get_width()
             _item_hit_zones.append((bx, sy, arrow_w, line_h, section_key, "header"))
+            if tag == "subheader":
+                _item_hit_zones.append((bx + arrow_w, sy, label.get_width() - arrow_w, line_h, section_key, "slot_header"))
+            else:
+                _item_hit_zones.append((bx, sy, label.get_width(), line_h, section_key, "header"))
         else:
             item_is_hidden = payload is not None and payload[0].get("_hidden", False)
             color = (180, 120, 200) if item_is_hidden else (200, 200, 220)
