@@ -1,3 +1,4 @@
+import os
 import pygame
 
 TILE_SIZE = 16
@@ -16,7 +17,7 @@ MAP_HEIGHT = 30
 
 FPS = 60
 
-FONT_PATH = "assets/fonts/simsun.ttc"
+FONT_PATH = os.path.join(os.path.dirname(__file__), "assets", "fonts", "simsun.ttc")
 FONT_SIZE = 12
 
 ENERGY_PER_TICK = 1.0

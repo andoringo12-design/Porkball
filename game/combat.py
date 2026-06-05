@@ -10,7 +10,7 @@ def select_attack_limb(attacker):
     limbs = []
     for part in attacker.anatomy:
         shape = SHAPES.get(part["shape"])
-        if not shape or "操作" not in shape.get("tags", {}):
+        if not shape or "原生武器" not in shape.get("tags", {}):
             continue
         weight = 2 if part.get("持物") else 1
         limbs.extend([part] * weight)

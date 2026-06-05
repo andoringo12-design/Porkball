@@ -87,27 +87,26 @@ class Piece:
         if self.dead:
             return
 
-        limbs = [part for part in self.anatomy if "操作" in SHAPES.get(part["shape"], {}).get("tags", {})]
-        if limbs:
-            part = random.choice(limbs)
+        total_ratio = 0.0
+        for part in self.anatomy:
             shape = SHAPES.get(part["shape"])
-            if shape:
-                total_ratio = 0.0
-                for sn, sd in shape.get("slots", {}).items():
-                    support_tags = sd.get("tags", {}).get("支撑", [])
-                    if not support_tags:
-                        continue
-                    sub = part.get(sn)
-                    if sub is None:
-                        continue
-                    ratio = float(support_tags[0])
-                    remaining = max(0, 1.0 - total_ratio)
-                    if ratio > remaining:
-                        ratio = remaining
-                    absorbed = amount * ratio
-                    sub["integrity"] = max(0, sub["integrity"] - absorbed)
-                    total_ratio += ratio
-                amount = amount * (1 - min(total_ratio, 1.0))
+            if not shape:
+                continue
+            for sn, sd in shape.get("slots", {}).items():
+                support_tags = sd.get("tags", {}).get("支撑", [])
+                if not support_tags:
+                    continue
+                sub = part.get(sn)
+                if sub is None:
+                    continue
+                ratio = float(support_tags[0])
+                remaining = max(0, 1.0 - total_ratio)
+                if ratio > remaining:
+                    ratio = remaining
+                absorbed = amount * ratio
+                sub["integrity"] = max(0, sub["integrity"] - absorbed)
+                total_ratio += ratio
+        amount = amount * (1 - min(total_ratio, 1.0))
 
         self.hp = round(self.hp - amount, 2)
         if self.hp <= 0:
@@ -120,12 +119,12 @@ class Piece:
     def get_attack(self):
         for part in self.anatomy:
             shape = SHAPES.get(part["shape"])
-            if not shape or "操作" not in shape.get("tags", {}):
+            if not shape or "原生武器" not in shape.get("tags", {}):
                 continue
             source = part.get("持物") or part
             dmg = item_damage(source)
             pen = get_penetration(source)
-            name = part.get("name", "手")
+            name = part.get("_name", part.get("name", "手"))
             return {"name": name, "damage": dmg, "penetration": pen}
         return None
 

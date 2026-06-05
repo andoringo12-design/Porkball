@@ -1,0 +1,12 @@
+__pycache__/
+*.pyc
+*.pyo
+*.egg-info/
+dist/
+build/
+*.spec
+crash.log
+*.log
+debug_moves.txt
+debug_logs/
+test_*.py

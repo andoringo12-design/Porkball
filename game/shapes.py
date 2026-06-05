@@ -97,7 +97,7 @@ SHAPES = {
     },
     "操作肢体": {
         "name": "操作肢体",
-        "tags": {"操作": {}, "装备": {}},
+        "tags": {"操作": {}, "装备": {}, "原生武器": {}},
         "deform": None,
         "damaged_shape": {"target": "操作残肢", "threshold": 0.8},
         "base_damage": 2,
@@ -108,6 +108,7 @@ SHAPES = {
                 "max_items": 1,
                 "tag_match": None,
                 "weight_mult": 1.0,
+                "tags": {"子名": ["握持"]},
             },
             "装备_0": {
                 "max_items": 1,

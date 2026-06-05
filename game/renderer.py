@@ -1350,6 +1350,7 @@ def draw(surface, world, animator=None, player_path=None, knowledge_items=None, 
             elif _side_panel == "equipment":
                 rows = _build_equipment_rows(world)
                 _draw_side_panel(surface, world, "装备", rows)
+            _draw_toggle_pane(surface)
             _draw_weight_panel(surface, world)
         elif panel == "skill":
             _draw_skill_panel(surface, skill_item)
@@ -1653,8 +1654,6 @@ def _draw_backpack_ui(surface, world):
     title = font.render("背包", False, (220, 220, 240))
     surface.blit(title, (panel_x + panel_w - 8 - title.get_width(), panel_y + 10))
 
-    _draw_toggle_pane(surface)
-
     list_y = panel_y + 36
     list_h = panel_h - 42
     max_text_w = panel_w - 16
@@ -1831,19 +1830,19 @@ def _build_equipment_rows(world):
             continue
         part_name = part.get("_name") or shape_def.get("name", part["shape"])
         for slot_name, slot_def in shape_def.get("slots", {}).items():
-            if slot_def.get("group") != "装备":
+            if slot_def.get("group") != "装备" and slot_name != "持物":
                 continue
             item = part.get(slot_name)
-            if item and not _backpack_show_hidden and item.get("_hidden"):
+            if not item:
+                continue
+            if not _backpack_show_hidden and item.get("_hidden"):
                 continue
             sub_names = slot_def.get("tags", {}).get("子名", [])
             slot_label = part_name + sub_names[0] if sub_names else slot_name
             sub_key = f"equip_slot_{idx}_{slot_name}"
             rows.append((slot_label, None, True, 0, sub_key))
-            if item:
-                rows.append((item_label(item), (item, "anatomy"), False, 1, None))
-            else:
-                rows.append(("(空)", None, False, 1, None))
+            rows.append((None, None, "spacer_half", 1, None))
+            rows.append((item_label(item), (item, "anatomy"), False, 1, None))
     return rows
 
 
