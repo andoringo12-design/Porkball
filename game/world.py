@@ -19,28 +19,10 @@ class World:
         self.dropped_items = {}
 
     def _place_walls(self):
-        blocks = [
-            (1, 1), (2, 1), (3, 1), (4, 1),
-            (35, 1), (36, 1), (37, 1), (38, 1),
-            (1, 28), (2, 28), (3, 28), (4, 28),
-            (35, 28), (36, 28), (37, 28), (38, 28),
-            (20, 14), (21, 14), (22, 14), (20, 15), (22, 15), (20, 16), (21, 16), (22, 16),
-        ]
-        for x, y in blocks:
-            if 0 <= x < config.MAP_WIDTH and 0 <= y < config.MAP_HEIGHT:
-                self.map_data[y][x] = config.TILE_WALL
+        pass
 
     def _place_furniture(self):
-        items = [
-            (8, 8, config.TILE_TABLE),
-            (8, 9, config.TILE_CHAIR),
-            (8, 10, config.TILE_CHAIR),
-            (2, 8, config.TILE_TABLE),
-            (2, 9, config.TILE_CHAIR),
-        ]
-        for x, y, tile_type in items:
-            if 0 <= x < config.MAP_WIDTH and 0 <= y < config.MAP_HEIGHT:
-                self.map_data[y][x] = tile_type
+        pass
 
     def is_walkable(self, x, y, piece=None):
         if x < 0 or x >= config.MAP_WIDTH or y < 0 or y >= config.MAP_HEIGHT:
@@ -391,6 +373,13 @@ class World:
         bread_longsword["零件"] = make_item("棍型", "木", 0.1)
         self.player.inventory.append(bread_longsword)
 
+        gel_sword = make_item("剑型", "凝胶", 0.25)
+        gel_sword["零件"] = make_item("棍型", "凝胶", 0.1)
+        self.player.inventory.append(gel_sword)
+
+        self.player.inventory.append(make_item("球体", "铁", 0.3))
+        self.player.inventory.append(make_item("球体", "凝胶", 0.3))
+
         brain = find_organ(self.player, "脑组织")
         if brain is not None:
             skill = make_item("恒古法", "思维", 1.0)
@@ -404,21 +393,6 @@ class World:
         left_hand = limbs[0]
         ring = make_item("环形", "铁", 0.05)
         left_hand["装备_0"] = ring
-        self.player.armor_defense = 1
-        self.player.armor_hp = 100
-
-        piles = [
-            ((7, 8), [make_item("剑型", "面包", 2.0)]),
-            ((9, 8), [make_item("剑型", "木", 1.0)]),
-            ((11, 8), [make_item("剑型", "骨", 0.5)]),
-            ((13, 8), [make_item("剑型", "血肉", 0.2)]),
-        ]
-        piles[0][1][0]["零件"] = make_item("棍型", "木", 0.4)
-        piles[1][1][0]["零件"] = make_item("棍型", "木", 0.2)
-        piles[2][1][0]["零件"] = make_item("棍型", "木", 0.1)
-        for (px, py), pitems in piles:
-            self.map_data[py][px] = config.TILE_ITEM_PILE
-            self.dropped_items[(px, py)] = pitems
 
         return self.player
 
@@ -429,9 +403,9 @@ class World:
 
     def spawn_green_slime(self, x, y):
         slime = spawn_piece(self, "GreenSlime", x, y)
-        slime.inventory.append(make_item("锭形", "面包", 0.1))
-        slime.armor_defense = 1
-        slime.armor_hp = 100
+        slime.anatomy.clear()
+        gel = make_item("球体", "凝胶", 1.0)
+        slime.anatomy.append(gel)
         return slime
 
     def resolve_step_cycle(self, settle_callback=None):

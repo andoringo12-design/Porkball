@@ -1,10 +1,19 @@
 import pygame
 import random
+import sys
 import config
 from .screen import Screen
 from . import renderer
 from .world import World
 from .animator import Animator
+
+
+_CLICK_TRACE = False
+
+
+def _ct(*args):
+    if _CLICK_TRACE:
+        print(f"[CLICKTRACE] {pygame.time.get_ticks():6d}ms", *args, file=sys.stderr)
 from .behavior import bfs_path
 from .shapes import SHAPES
 from .materials import MATERIALS
@@ -35,7 +44,6 @@ class Engine:
         self.running = True
         self.world = World()
         self.world.spawn_player(5, 8)
-        self.world.spawn_red_slime(10, 8)
         self.world.spawn_green_slime(5, 11)
         action_log.dump_state(0, self.world.entities)
         action_log.dump_materials()
@@ -61,6 +69,9 @@ class Engine:
         self._pending_digest = None
         self._pending_context_command = None
         self._pending_wait = False
+        self._input_dir = None
+        self._input_frame = 0
+        self._input_wait = 3
 
     def handle_events(self):
         for event in pygame.event.get():
@@ -78,11 +89,25 @@ class Engine:
                     self._advance_step_cycle(force=True)
                 continue
 
-            if event.type == pygame.KEYDOWN and event.key in ARROW_KEYS:
+            if event.type == pygame.KEYDOWN and event.key in _DIRKEY:
                 if self.waiting_for_input and not renderer.is_input_active():
-                    dx, dy = ARROW_KEYS[event.key]
-                    self.player_path = []
-                    self._player_step(dx, dy)
+                    dx, dy = _DIRKEY[event.key]
+                    if self._input_dir is None:
+                        self._input_dir = (dx, dy)
+                        self._input_frame = 0
+                    else:
+                        bx, by = self._input_dir
+                        if (dx == -bx and dy == 0) or (dy == -by and dx == 0):
+                            self._input_dir = (dx, dy)
+                            self._input_frame = 0
+                        elif (bx == 0 and dx != 0) or (by == 0 and dy != 0):
+                            self._input_dir = (bx + dx, by + dy)
+                            self._input_frame = 0
+                        elif dx == bx and dy == by:
+                            self.player_path = []
+                            self._player_step(dx, dy)
+                            self._input_dir = None
+                            self._input_frame = 0
                 continue
 
             if event.type == pygame.MOUSEMOTION:
@@ -92,6 +117,9 @@ class Engine:
                     continue
 
             if event.type == pygame.MOUSEWHEEL:
+                if renderer._msg_panel_open:
+                    renderer._msg_scrollbar.wheel(event.y)
+                    continue
                 if renderer._confirm_dialog and renderer._confirm_dialog.get("mode") == "multiline":
                     renderer._write_scroll_y -= event.y * 20
                     if renderer._write_scroll_y < 0:
@@ -155,70 +183,56 @@ class Engine:
                 mx, my = pygame.mouse.get_pos()
                 ix = mx // config.SCALE
                 iy = my // config.SCALE
+                _ct(f"DOWN ({ix},{iy})")
 
                 if renderer.route_press(ix, iy):
+                    _ct(f"  route_press=TRUE -> consumed, press cleared")
                     self._press_start_time = 0
                     self._press_pixel = None
                     self._press_tile = None
                     self._long_press_triggered = False
                     continue
 
-                btn_size = 20
-                btn_x = config.INTERNAL_WIDTH - btn_size - 4
-                btn_y = 4
-
-                if btn_x <= ix <= btn_x + btn_size and btn_y <= iy <= btn_y + btn_size:
-                    if renderer.is_panel_open("backpack"):
-                        renderer.pop_panel("backpack")
-                    else:
-                        renderer.clear_panels()
-                        renderer.push_panel("backpack")
-                        renderer._backpack_scrollbar.scroll_y = 0
-                    self._clear_inspection()
-                    renderer.close_context_menu()
-                    continue
-
-                skill_btn_y = 4 + btn_size + 4
-                if btn_x <= ix <= btn_x + btn_size and skill_btn_y <= iy <= skill_btn_y + btn_size:
-                    brain = find_organ(self.world.player, "脑组织")
-                    if brain is None:
-                        continue
-                    if renderer.is_panel_open("skill"):
-                        renderer.pop_panel("skill")
-                    else:
-                        renderer.clear_panels()
-                        renderer.push_panel("skill")
-                    self._clear_inspection()
-                    renderer.close_context_menu()
-                    continue
-
+                # B/S 按钮已移入 route_click 统一路由
                 clicked = renderer.get_panel_at(ix, iy)
                 if clicked is not None:
+                    _ct(f"  get_panel_at={clicked} -> store press, z_stack={renderer._z_stack}")
                     self._press_start_time = pygame.time.get_ticks()
                     self._press_pixel = (ix, iy)
                     self._press_tile = None
                     self._long_press_triggered = False
                     continue
 
-                if renderer._z_stack:
-                    top = renderer._z_stack[-1]
-                    renderer.pop_panel(top)
-                    if top == "inspect":
-                        self._clear_inspection()
+                _ct(f"  no panel hit, z_stack={renderer._z_stack}")
+                if renderer._msg_panel_open:
+                    renderer._msg_panel_open = False
+                    _ct(f"  msg panel closed, consume click")
                     continue
+                if any(p != "baseui_bar" for p in renderer._z_stack):
+                    top = renderer._z_stack[-1]
+                    _ct(f"  top panel={top}")
+                    if top != "baseui_bar":
+                        _ct(f"  -> pop {top}")
+                        renderer.pop_panel(top)
+                        if top == "inspect":
+                            self._clear_inspection()
+                        continue
+                    _ct(f"  -> baseui_bar skip, fall through")
 
                 ts = config.TILE_SIZE
                 ox, oy = self.world.camera_offset()
                 tx = (ix + ox) // ts
                 ty = (iy + oy) // ts
-
+                _ct(f"  -> map tile ({tx},{ty}), press stored")
                 self._press_start_time = pygame.time.get_ticks()
                 self._press_pixel = (ix, iy)
                 self._press_tile = (tx, ty)
                 self._long_press_triggered = False
 
             if event.type == pygame.MOUSEBUTTONUP and event.button == 1:
+                _ct(f"UP event, press_pixel={self._press_pixel} press_tile={self._press_tile} long_press={self._long_press_triggered}")
                 if renderer.handle_release():
+                    _ct(f"  handle_release=TRUE -> consumed")
                     self._press_start_time = 0
                     self._press_pixel = None
                     self._press_tile = None
@@ -228,8 +242,10 @@ class Engine:
                     mx, my = event.pos
                     ix = mx // config.SCALE
                     iy = my // config.SCALE
+                    _ct(f"  route_click({ix},{iy})")
 
                     consumed, action = renderer.route_click(ix, iy)
+                    _ct(f"  route_click -> consumed={consumed}, action={action}")
 
                     if consumed:
                         if action == "confirm" and self._pending_digest:
@@ -264,6 +280,25 @@ class Engine:
                                 self._clear_inspection()
                                 renderer.close_context_menu()
                             if top == "backpack":
+                                self._clear_inspection()
+                                renderer.close_context_menu()
+                        elif isinstance(action, tuple) and action[0] == "toggle_backpack":
+                            if renderer.is_panel_open("backpack"):
+                                renderer.pop_panel("backpack")
+                            else:
+                                renderer.clear_panels()
+                                renderer.push_panel("backpack")
+                                renderer._backpack_scrollbar.scroll_y = 0
+                            self._clear_inspection()
+                            renderer.close_context_menu()
+                        elif isinstance(action, tuple) and action[0] == "toggle_skill":
+                            brain = find_organ(self.world.player, "脑组织")
+                            if brain is not None:
+                                if renderer.is_panel_open("skill"):
+                                    renderer.pop_panel("skill")
+                                else:
+                                    renderer.clear_panels()
+                                    renderer.push_panel("skill")
                                 self._clear_inspection()
                                 renderer.close_context_menu()
                         elif isinstance(action, tuple) and action[0] == "inspect_item":
@@ -315,11 +350,14 @@ class Engine:
                         self._press_pixel = None
                         self._press_tile = None
                         self._long_press_triggered = False
+                        _ct(f"  consumed->press cleared, return")
                         return
 
+                    _ct(f"  not consumed, check inspection/tile: press_tile={self._press_tile} waiting={self.waiting_for_input} backpack={renderer.is_panel_open('backpack')}")
                     had_inspection = self.inspected_entity is not None
                     self._clear_inspection()
                     if had_inspection:
+                        _ct(f"  had_inspection->clear, return")
                         self._press_start_time = 0
                         self._press_pixel = None
                         self._press_tile = None
@@ -329,12 +367,15 @@ class Engine:
                     if self.waiting_for_input and not renderer.is_panel_open("backpack") and self._press_tile:
                         tx, ty = self._press_tile
                         p = self.world.player
+                        _ct(f"  -> tile move triggered! tile=({tx},{ty}) player=({p.x},{p.y})")
                         if (tx, ty) != (p.x, p.y):
                             dx, dy = tx - p.x, ty - p.y
                             if abs(dx) <= 1 and abs(dy) <= 1:
+                                _ct(f"  -> adjacent move ({dx},{dy})")
                                 self.player_path = []
                                 self._player_step(dx, dy)
                             else:
+                                _ct(f"  -> pathfind to ({tx},{ty})")
                                 path = bfs_path((p.x, p.y), (tx, ty), self.world, p)
                                 if path:
                                     self.player_path = self._compute_path_abs(p, path)
@@ -345,18 +386,33 @@ class Engine:
                                 else:
                                     self.player_path = []
                         else:
+                            _ct(f"  -> wait on same tile")
                             self._pending_wait = True
                             self._advance_step_cycle(force=True)
                             self.player_path = []
                     elif not renderer.is_panel_open("backpack") and self._press_tile:
+                        _ct(f"  -> store pending_click_tile={self._press_tile}")
                         self._pending_click_tile = self._press_tile
                 self._press_start_time = 0
                 self._press_pixel = None
                 self._press_tile = None
                 self._long_press_triggered = False
+                _ct(f"  UP final: press cleared")
 
-        if renderer._z_stack:
+        if any(p != "baseui_bar" for p in renderer._z_stack):
             self._pressed_last = True
+            return
+
+        if self._input_dir is not None:
+            self._input_frame += 1
+            if self._input_frame >= self._input_wait:
+                if self.waiting_for_input:
+                    dx, dy = self._input_dir
+                    self.player_path = []
+                    self._player_step(dx, dy)
+                    self._pressed_last = True
+                self._input_dir = None
+                self._input_frame = 0
             return
 
         if self.waiting_for_input:
@@ -596,6 +652,7 @@ class Engine:
         if self._press_start_time and not self._long_press_triggered:
             elapsed = pygame.time.get_ticks() - self._press_start_time
             if elapsed >= self.long_press_hold_ms:
+                _ct(f"UPDATE long_press triggered: press_pixel={self._press_pixel} press_tile={self._press_tile} elapsed={elapsed}")
                 if self._press_pixel:
                     ix, iy = self._press_pixel
                     item, ctx = renderer.get_item_at(ix, iy)
@@ -1026,11 +1083,17 @@ class Engine:
         self.screen.end_frame()
 
     def run(self):
+        import traceback
         while self.running:
-            self.handle_events()
-            self.update()
-            self.draw()
-            self.clock.tick(config.FPS)
+            try:
+                self.handle_events()
+                self.update()
+                self.draw()
+                self.clock.tick(config.FPS)
+            except Exception:
+                traceback.print_exc(file=sys.stderr)
+                self.running = False
+        self.quit()
 
     def quit(self):
         pygame.quit()

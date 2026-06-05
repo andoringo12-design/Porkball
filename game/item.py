@@ -160,11 +160,6 @@ def item_toughness(item):
     shape = SHAPES.get(item["shape"])
     if not shape:
         return base
-    parent_size = item.get("size", 1)
-    for slot_name, slot_def in shape.get("slots", {}).items():
-        algo = slot_def.get("algorithm")
-        if algo == "柄材":
-            pass
     return base
 
 
@@ -180,6 +175,38 @@ def get_penetration(item):
     imax = item_integrity_max(item)
     ratio = item.get("integrity", 0) / imax if imax > 0 else 0
     return pen_base * _pen_mult(ratio)
+
+
+def apply_support_damage(item, base_damage, eject_target=None):
+    shape = SHAPES.get(item["shape"])
+    remaining = base_damage
+    if shape:
+        for sn, sd in shape.get("slots", {}).items():
+            support_tags = sd.get("tags", {}).get("支撑", [])
+            if not support_tags:
+                continue
+            sub = item.get(sn)
+            if sub is None:
+                continue
+            share = remaining * float(support_tags[0])
+            sub["integrity"] = max(0, sub.get("integrity", 0) - share)
+            remaining -= share
+            if sub.get("integrity", 0) <= 0:
+                check_integrity(sub, eject_target)
+    return remaining
+
+
+LETHAL_DAMAGE = 99999
+
+
+def inflict_lethal_wound(part, eject_target=None):
+    part["integrity"] = max(0, part.get("integrity", 0) - LETHAL_DAMAGE)
+    wound_level = part.get("_tags", {}).get("伤势", 0)
+    part.setdefault("_tags", {})["伤势"] = wound_level + 1
+    check_integrity(part, eject_target)
+    damage_orphans, _ = check_damaged_shape(part)
+    if damage_orphans and eject_target is not None:
+        eject_target.extend(damage_orphans)
 
 
 def apply_wear(item, strength, armor_defense, pre_pen, eject_target=None):
@@ -204,18 +231,7 @@ def apply_wear(item, strength, armor_defense, pre_pen, eject_target=None):
     base_wear = max(0, (strength + min(strength, max(0, armor_defense - pre_pen)) - hard) / tough) if tough > 0 else 999999
     action_log.log_item_state("wear_before", item)
     action_log.debug(f"apply_wear: strength={strength} armor={armor_defense} pre_pen={pre_pen} hard={hard} tough={tough} wear={base_wear:.2f}")
-    shape = SHAPES.get(item["shape"])
-    if shape:
-        for sn, sd in shape.get("slots", {}).items():
-            if sd.get("algorithm") == "柄材" and sd.get("max_items") == 1:
-                sub = item.get(sn)
-                if sub is not None:
-                    support_tags = sd.get("tags", {}).get("支撑", [])
-                    share = base_wear * (float(support_tags[0]) if support_tags else 0.0)
-                    sub["integrity"] = max(0, sub.get("integrity", 0) - share)
-                    base_wear -= share
-                    if sub.get("integrity", 0) <= 0:
-                        check_integrity(sub, eject_target)
+    base_wear = apply_support_damage(item, base_wear, eject_target)
     item["integrity"] = max(0, item.get("integrity", 0) - base_wear)
     action_log.log_item_state("wear_after", item)
     check_integrity(item, eject_target)

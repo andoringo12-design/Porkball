@@ -1,5 +1,5 @@
 from .shapes import SHAPES
-from .item import item_damage, get_penetration
+from .item import item_damage, get_penetration, apply_support_damage, inflict_lethal_wound, check_integrity, item_has_tag
 import hashlib
 import random
 import time
@@ -85,42 +85,65 @@ class Piece:
 
     def take_damage(self, amount):
         if self.dead:
-            return
+            return None
 
-        total_ratio = 0.0
+        candidates = []
         for part in self.anatomy:
-            shape = SHAPES.get(part["shape"])
-            if not shape:
+            if part.get("_destroyed") or part.get("_hidden"):
                 continue
-            for sn, sd in shape.get("slots", {}).items():
-                support_tags = sd.get("tags", {}).get("支撑", [])
-                if not support_tags:
-                    continue
-                sub = part.get(sn)
-                if sub is None:
-                    continue
-                ratio = float(support_tags[0])
-                remaining = max(0, 1.0 - total_ratio)
-                if ratio > remaining:
-                    ratio = remaining
-                absorbed = amount * ratio
-                sub["integrity"] = max(0, sub["integrity"] - absorbed)
-                total_ratio += ratio
-        amount = amount * (1 - min(total_ratio, 1.0))
+            candidates.append(part)
+
+        chosen = None
+        if candidates:
+            total_size = sum(c.get("size", 0) for c in candidates)
+            if total_size > 0:
+                r = random.uniform(0, total_size)
+                cumulative = 0.0
+                chosen = candidates[0]
+                for c in candidates:
+                    cumulative += c.get("size", 0)
+                    if r <= cumulative:
+                        chosen = c
+                        break
+                integrity_dmg = round(amount * 3, 2)
+                integrity_dmg = apply_support_damage(chosen, integrity_dmg)
+                chosen["integrity"] = max(0, chosen.get("integrity", 0) - integrity_dmg)
+                check_integrity(chosen)
 
         self.hp = round(self.hp - amount, 2)
         if self.hp <= 0:
             self.wounds += 1
+            if candidates:
+                target = random.choice(candidates)
+                inflict_lethal_wound(target)
             self.hp = self.max_hp // 2
             if self.wounds >= self.max_wounds:
                 self.dead = True
                 self.hp = 0
 
+        if chosen is not None:
+            shape = SHAPES.get(chosen["shape"])
+            if shape:
+                return shape.get("name", chosen["shape"])
+            return chosen["shape"]
+        return None
+
     def get_attack(self):
         for part in self.anatomy:
             shape = SHAPES.get(part["shape"])
-            if not shape or "原生武器" not in shape.get("tags", {}):
-                continue
+            if shape and "原生武器" in shape.get("tags", {}):
+                source = part.get("持物") or part
+                dmg = item_damage(source)
+                pen = get_penetration(source)
+                name = part.get("_name", part.get("name", "手"))
+                return {"name": name, "damage": dmg, "penetration": pen}
+            if item_has_tag(part, "原生武器"):
+                source = part.get("持物") or part
+                dmg = item_damage(source)
+                pen = get_penetration(source)
+                name = part.get("_name", part.get("name", "手"))
+                return {"name": name, "damage": dmg, "penetration": pen}
+        for part in self.anatomy:
             source = part.get("持物") or part
             dmg = item_damage(source)
             pen = get_penetration(source)

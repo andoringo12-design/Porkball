@@ -100,9 +100,14 @@ _item_hit_zones = []
 _backpack_scrollbar = Scrollbar()
 _side_scrollbar = Scrollbar()
 _inspected_scrollbar = Scrollbar()
+_msg_scrollbar = Scrollbar()
+_msg_panel_open = False
+_msg_panel_rect = None
 _backpack_show_hidden = False
 _side_panel = "nearby"  # "nearby" | "organ" | "equipment" | "hidden"
 _side_menu = None  # { "items": [(label, mode), ...], "rect": (x,y,w,h), "chosen": bool }
+_bs_btn_rect = None
+_skill_btn_rect = None
 _side_menu_rect = None
 _nearby_toggle_rect = None
 _weight_panel_rect = None
@@ -125,13 +130,13 @@ _write_scroll_y = 0
 # ── Z 堆栈 ──
 _z_stack = []  # 按打开顺序排列，越后面越上层
 _panel_rects = {}  # {panel_name: (x, y, w, h)}
+_z_stack.append("baseui_bar")
 
 
 def push_panel(name):
     if name in _z_stack:
         _z_stack.remove(name)
     if name == "backpack":
-        # weight_bar 永远排在 backpack 前面（底层）
         if "weight_bar" in _z_stack:
             _z_stack.remove("weight_bar")
         _z_stack.append("weight_bar")
@@ -148,6 +153,7 @@ def pop_panel(name):
 
 def clear_panels():
     _z_stack.clear()
+    _z_stack.append("baseui_bar")
 
 
 def is_panel_open(name):
@@ -687,6 +693,11 @@ def route_press(ix, iy):
     """MOUSEBUTTONDOWN 时调用。返回 True 表示按下事件被 UI 模态框消耗（不穿透到地图）。"""
     if _side_menu is not None:
         return True
+    if _msg_panel_open and _msg_panel_rect:
+        mx, my, mw, mh = _msg_panel_rect
+        if mx <= ix <= mx + mw and my <= iy <= my + mh:
+            if _msg_scrollbar.handle_down(ix, iy):
+                return True
     if _backpack_scrollbar.handle_down(ix, iy):
         return True
     if _side_scrollbar.handle_down(ix, iy):
@@ -701,6 +712,8 @@ def route_press(ix, iy):
 
 
 def handle_motion(ix, iy):
+    if _msg_scrollbar.handle_move(ix, iy):
+        return True
     if _backpack_scrollbar.handle_move(ix, iy):
         return True
     if _side_scrollbar.handle_move(ix, iy):
@@ -714,7 +727,8 @@ def handle_release():
     r1 = _backpack_scrollbar.handle_up()
     r2 = _side_scrollbar.handle_up()
     r3 = _inspected_scrollbar.handle_up()
-    return r1 or r2 or r3
+    r4 = _msg_scrollbar.handle_up()
+    return r1 or r2 or r3 or r4
 
 
 _SIDE_MENU_ITEMS = [
@@ -787,7 +801,7 @@ def _draw_side_menu(surface):
 
 def route_click(ix, iy):
     """Z-stack 路由。返回 (consumed, action)。"""
-    global _side_panel, _side_menu
+    global _side_panel, _side_menu, _msg_panel_open, _msg_panel_rect
     if _context_menu is not None:
         result = _handle_context_click(ix, iy)
         if result is not None:
@@ -813,6 +827,16 @@ def route_click(ix, iy):
         return (True, None)
 
     for panel in reversed(_z_stack):
+        # B/S buttons: 只有 baseui_bar 时响应
+        if panel == "baseui_bar" and len(_z_stack) <= 1:
+            if _bs_btn_rect:
+                bx, by, bw, bh = _bs_btn_rect
+                if bx <= ix <= bx + bw and by <= iy <= by + bh:
+                    return (True, ("toggle_backpack",))
+            if _skill_btn_rect:
+                sx, sy, sw, sh = _skill_btn_rect
+                if sx <= ix <= sx + sw and sy <= iy <= sy + sh:
+                    return (True, ("toggle_skill",))
         # side_menu 顶层弹出菜单：不检查 rect，永远自己消耗点击
         if panel == "side_menu":
             if _side_menu:
@@ -839,6 +863,26 @@ def route_click(ix, iy):
                 bx, by, bw, bh = _nearby_toggle_rect
                 if bx <= ix <= bx + bw and by <= iy <= by + bh:
                     _open_side_menu()
+            return (True, None)
+
+        # baseui_bar 总是由自己处理，不参与 close_top 逻辑
+        if panel == "baseui_bar":
+            iw = config.INTERNAL_WIDTH
+            ih = config.INTERNAL_HEIGHT
+            bar_h = 20
+            bar_y = ih - bar_h - 4
+            btn_size = 20
+            btn_x = 6
+            btn_y = bar_y + (bar_h - btn_size) // 2
+
+            # M button
+            if btn_x <= ix <= btn_x + btn_size and btn_y <= iy <= btn_y + btn_size:
+                return (True, None)
+
+            # Click bar text area → toggle msg panel
+            _msg_panel_open = not _msg_panel_open
+            if not _msg_panel_open:
+                _msg_scrollbar.scroll_y = 0
             return (True, None)
 
         # 命中的不是最上层面板 → 关掉上层的面板（不处理本次点击）
@@ -880,9 +924,15 @@ def route_click(ix, iy):
             return (True, None)
 
     if _z_stack:
-        return (True, ("close_top", _z_stack[-1]))
+        top = _z_stack[-1]
+        if top != "baseui_bar":
+            return (True, ("close_top", top))
+        return (False, None)
 
     return (False, None)
+
+
+_route_trace = False
 
 
 def _handle_context_click(ix, iy):
@@ -1001,7 +1051,7 @@ def _draw_inspected_entity_panel(surface, inspected_entity):
         entity_lines.append("")
         entity_lines.append("解剖结构:")
         for idx, part in enumerate(anatomy):
-            entity_lines.append((part.get("_name") or part["shape"], part))
+            entity_lines.append((item_label(part), part))
             pshape = SHAPES.get(part["shape"])
             if pshape:
                 pslots = pshape.get("slots", {})
@@ -1071,7 +1121,7 @@ def _draw_inspected_item_panel(surface, inspected_item):
             item_lines.append(f"  {tag}<{', '.join(vals)}>")
         else:
             item_lines.append(f"  {tag}")
-    for tag, sub in shape["tags"].items():
+    for tag, sub in shape.get("tags", {}).items():
         if not isinstance(sub, dict):
             item_lines.append(f"  {tag}: {sub}")
             continue
@@ -1361,6 +1411,8 @@ def draw(surface, world, animator=None, player_path=None, knowledge_items=None, 
                 _draw_inspected_entity_panel(surface, inspected_entity)
             if inspected_item:
                 _draw_inspected_item_panel(surface, inspected_item)
+        elif panel == "baseui_bar":
+            _draw_baseui_bar(surface, world)
 
     if _context_menu is not None:
         _draw_context_menu(surface)
@@ -1448,13 +1500,13 @@ def _draw_info_panel(surface, raw_lines, texture=None):
     pygame.draw.rect(surface, (30, 30, 40), (px, py, panel_w, panel_h), border_radius=6)
     pygame.draw.rect(surface, (80, 80, 100), (px, py, panel_w, panel_h), 1, border_radius=6)
 
-    close_btn_size = 14
+    close_btn_size = 20
     close_x = px + panel_w - close_btn_size - 4
     close_y = py + 4
     _info_panel_close_rect = (close_x, close_y, close_btn_size, close_btn_size)
-    pygame.draw.rect(surface, (60, 60, 70), (close_x, close_y, close_btn_size, close_btn_size), border_radius=3)
-    pygame.draw.rect(surface, (140, 140, 160), (close_x, close_y, close_btn_size, close_btn_size), 1, border_radius=3)
-    close_surf = font.render("×", False, (200, 200, 220))
+    pygame.draw.rect(surface, (80, 80, 90), (close_x, close_y, close_btn_size, close_btn_size), border_radius=4)
+    pygame.draw.rect(surface, (160, 160, 180), (close_x, close_y, close_btn_size, close_btn_size), 1, border_radius=4)
+    close_surf = font.render("×", False, (220, 220, 240))
     cx = close_x + (close_btn_size - close_surf.get_width()) // 2
     cy = close_y + (close_btn_size - close_surf.get_height()) // 2
     surface.blit(close_surf, (cx, cy))
@@ -1503,14 +1555,14 @@ def _draw_skill_panel(surface, skill_item=None):
     pygame.draw.rect(surface, (30, 30, 40), (panel_x, panel_y, panel_w, panel_h), border_radius=6)
     pygame.draw.rect(surface, (80, 80, 100), (panel_x, panel_y, panel_w, panel_h), 1, border_radius=6)
 
-    close_btn_size = 14
+    close_btn_size = 20
     close_x = panel_x + panel_w - close_btn_size - 4
     close_y = panel_y + 4
     _skill_close_rect = (close_x, close_y, close_btn_size, close_btn_size)
-    pygame.draw.rect(surface, (60, 60, 70), (close_x, close_y, close_btn_size, close_btn_size), border_radius=3)
-    pygame.draw.rect(surface, (140, 140, 160), (close_x, close_y, close_btn_size, close_btn_size), 1, border_radius=3)
+    pygame.draw.rect(surface, (80, 80, 90), (close_x, close_y, close_btn_size, close_btn_size), border_radius=4)
+    pygame.draw.rect(surface, (160, 160, 180), (close_x, close_y, close_btn_size, close_btn_size), 1, border_radius=4)
     font = _get_font()
-    close_surf = font.render("×", False, (200, 200, 220))
+    close_surf = font.render("×", False, (220, 220, 240))
     cx = close_x + (close_btn_size - close_surf.get_width()) // 2
     cy = close_y + (close_btn_size - close_surf.get_height()) // 2
     surface.blit(close_surf, (cx, cy))
@@ -1597,15 +1649,18 @@ def _draw_knowledge_panel(surface, knowledge_items):
 
 
 def _draw_bs_buttons(surface):
+    global _bs_btn_rect, _skill_btn_rect
     font = _get_font()
     btn_size = 20
     btn_x = config.INTERNAL_WIDTH - btn_size - 4
     btn_y = 4
+    _bs_btn_rect = (btn_x, btn_y, btn_size, btn_size)
     pygame.draw.rect(surface, (80, 80, 90), (btn_x, btn_y, btn_size, btn_size), border_radius=4)
     pygame.draw.rect(surface, (160, 160, 180), (btn_x, btn_y, btn_size, btn_size), 1, border_radius=4)
     bp_text = font.render("B", False, (220, 220, 240))
     surface.blit(bp_text, (btn_x + 6, btn_y + 4))
     skill_btn_y = 4 + btn_size + 4
+    _skill_btn_rect = (btn_x, skill_btn_y, btn_size, btn_size)
     pygame.draw.rect(surface, (80, 80, 90), (btn_x, skill_btn_y, btn_size, btn_size), border_radius=4)
     pygame.draw.rect(surface, (160, 160, 180), (btn_x, skill_btn_y, btn_size, btn_size), 1, border_radius=4)
     sk_text = font.render("S", False, (220, 220, 240))
@@ -1632,31 +1687,179 @@ def _draw_toggle_pane(surface):
     _item_hit_zones.append((pane_x, pane_y, pane_w, pane_h, "toggle_hidden", "toggle"))
 
 
+def _parse_anatomy_ref(section_key, anatomy):
+    if not section_key:
+        return None, None
+    m = re.match(r"^(?:limb|side_organ|equip_slot)_(\d+)(?:_(.+))?$", section_key)
+    if not m:
+        return None, None
+    idx = int(m.group(1))
+    if idx < 0 or idx >= len(anatomy):
+        return None, None
+    return anatomy[idx], m.group(2)
+
+
+def _check_header_has_hidden(section_key, world):
+    from .shapes import SHAPES
+    part, slot_name = _parse_anatomy_ref(section_key, world.player.anatomy)
+    if part is None:
+        return False
+    if slot_name is not None:
+        shape = SHAPES.get(part["shape"])
+        if not shape:
+            return False
+        sd = shape.get("slots", {}).get(slot_name, {})
+        if sd.get("max_items") == 1:
+            sub = part.get(slot_name)
+            return bool(sub and sub.get("_hidden", False))
+        slot_items = part.get(slot_name, [])
+        return any(s.get("_hidden") for s in slot_items)
+    return bool(part.get("_hidden", False))
+
+
+def _get_header_payload(section_key, tag, world):
+    part, _ = _parse_anatomy_ref(section_key, world.player.anatomy)
+    if tag == "subheader":
+        return (section_key, "slot_header")
+    if section_key and section_key.startswith("equip_slot_"):
+        return (section_key, "slot_header")
+    if part is not None:
+        return (part, "limb_header")
+    return (section_key, "header")
+
+
+def _draw_foldable_panel(
+    surface, world,
+    panel_x, panel_y, panel_w, panel_h,
+    title, rows,
+    scrollbar,
+    collapsed, show_hidden,
+    has_overlay=False,
+    panel_name=None,
+    scrollbar_on_left=False,
+    content_pad=0,
+    title_align_left=False,
+):
+    font = _get_font()
+    line_h = font.get_height() + 1
+    extra = content_pad
+
+    if has_overlay:
+        iw = config.INTERNAL_WIDTH
+        ih = config.INTERNAL_HEIGHT
+        overlay = pygame.Surface((iw, ih))
+        overlay.fill((0, 0, 0))
+        overlay.set_alpha(140)
+        surface.blit(overlay, (0, 0))
+
+    pygame.draw.rect(surface, (30, 30, 40), (panel_x, panel_y, panel_w, panel_h), border_radius=8)
+    pygame.draw.rect(surface, (80, 80, 100), (panel_x, panel_y, panel_w, panel_h), 2, border_radius=8)
+
+    title_label = font.render(title, False, (220, 220, 240))
+    if title_align_left:
+        title_x = panel_x + 8
+    else:
+        title_x = panel_x + panel_w - 8 - title_label.get_width()
+    surface.blit(title_label, (title_x, panel_y + 10))
+
+    list_y = panel_y + 36
+    list_h = panel_h - 42
+    max_text_w = panel_w - 16 - extra
+
+    visible_rows = []
+    collapsed_depths = set()
+    for text, payload, tag, depth, section_key in rows:
+        skip = any(d < depth for d in collapsed_depths)
+        is_header = (tag is True or tag == "subheader")
+        if is_header:
+            if not skip:
+                collapsed_depths = {d for d in collapsed_depths if d < depth}
+                if section_key and section_key in collapsed:
+                    collapsed_depths.add(depth)
+                visible_rows.append((text, payload, tag, depth, section_key))
+            continue
+        if tag == "spacer_half" and not skip:
+            visible_rows.append((text, payload, tag, depth, section_key))
+            continue
+        if tag is False and not skip:
+            visible_rows.append((text, payload, tag, depth, section_key))
+
+    if not visible_rows:
+        empty = font.render("（空）", False, (140, 140, 160))
+        surface.blit(empty, (panel_x + 12 + extra, list_y))
+        return
+
+    content_h = 0
+    for text, payload, tag, depth, section_key in visible_rows:
+        if tag == "spacer_half":
+            content_h += line_h // 2
+        else:
+            content_h += line_h
+    scrollbar.begin(content_h, list_h)
+
+    old_clip = surface.get_clip()
+    left_edge = panel_x + 8 + extra
+    clip_rect = pygame.Rect(left_edge, list_y, max_text_w, list_h)
+    surface.set_clip(clip_rect)
+
+    cy = list_y - scrollbar.scroll_y
+    for text, payload, tag, depth, section_key in visible_rows:
+        if tag == "spacer_half":
+            cy += line_h // 2
+            continue
+        sy = cy
+        indent = min(depth, 1) * 6
+        bx = panel_x + 6 + extra + indent
+        max_text_w_real = max_text_w - indent
+        is_header = (tag is True or tag == "subheader")
+        if is_header:
+            has_hidden = _check_header_has_hidden(section_key, world)
+            header_color = (200, 150, 220) if has_hidden else (160, 160, 200)
+            collapsed_state = section_key and section_key in collapsed
+            arrow = "+ " if collapsed_state else "- "
+            label = font.render(arrow + text, False, header_color)
+            bar_w = min(label.get_width() + 8, max_text_w_real)
+            bar_y = sy + label.get_height() - 1
+            pygame.draw.rect(surface, (70, 70, 100), (bx, bar_y, bar_w, 2))
+            arrow_w = font.render(arrow, False, (0, 0, 0)).get_width()
+            _item_hit_zones.append((bx, sy, arrow_w, line_h, section_key, "header"))
+            payload, ctx = _get_header_payload(section_key, tag, world)
+            if ctx == "header":
+                _item_hit_zones.append((bx, sy, label.get_width(), line_h, section_key, "header"))
+            else:
+                _item_hit_zones.append((bx + arrow_w, sy, label.get_width() - arrow_w, line_h, payload, ctx))
+        else:
+            item_is_hidden = payload is not None and payload[0].get("_hidden", False)
+            color = (180, 120, 200) if item_is_hidden else (200, 200, 220)
+            label = font.render(text, False, color)
+            if payload is not None:
+                item, ctx = payload
+                _item_hit_zones.append((bx, sy, label.get_width(), line_h, item, ctx))
+        surface.blit(label, (bx, sy))
+        cy += line_h
+
+    surface.set_clip(old_clip)
+
+    bar_w = 6
+    if scrollbar_on_left:
+        bar_x = panel_x + 4
+    else:
+        bar_x = panel_x + panel_w - bar_w - 4
+    if scrollbar.max_scroll > 0:
+        scrollbar.draw_track(surface, bar_x, list_y, bar_w, list_h)
+
+    if panel_name:
+        _panel_rects[panel_name] = (panel_x, panel_y, panel_w, panel_h)
+
+
 def _draw_backpack_ui(surface, world):
     iw = config.INTERNAL_WIDTH
     ih = config.INTERNAL_HEIGHT
-    font = _get_font()
-    line_h = font.get_height() + 1
-
-    overlay = pygame.Surface((iw, ih))
-    overlay.fill((0, 0, 0))
-    overlay.set_alpha(140)
-    surface.blit(overlay, (0, 0))
 
     panel_w = config.INTERNAL_WIDTH // 2 - 4
     panel_x = config.INTERNAL_WIDTH - panel_w - 4
     panel_y = 4
     panel_h = ih - 30
-    pygame.draw.rect(surface, (30, 30, 40), (panel_x, panel_y, panel_w, panel_h), border_radius=8)
-    pygame.draw.rect(surface, (80, 80, 100), (panel_x, panel_y, panel_w, panel_h), 2, border_radius=8)
-    _panel_rects["backpack"] = (panel_x, panel_y, panel_w, panel_h)
-
-    title = font.render("背包", False, (220, 220, 240))
-    surface.blit(title, (panel_x + panel_w - 8 - title.get_width(), panel_y + 10))
-
-    list_y = panel_y + 36
-    list_h = panel_h - 42
-    max_text_w = panel_w - 16
 
     rows = []
     rows.append(("默认背包", None, True, 0, "default"))
@@ -1670,111 +1873,15 @@ def _draw_backpack_ui(surface, world):
                 continue
             rows.append((item_label(item), (item, "inventory"), False, 1, None))
 
-    visible_rows = []
-    collapsed_depths = set()
-    for text, payload, tag, depth, section_key in rows:
-        skip = any(d < depth for d in collapsed_depths)
-        is_header = (tag is True or tag == "subheader")
-        if is_header:
-            if not skip:
-                collapsed_depths = {d for d in collapsed_depths if d < depth}
-                if section_key and section_key in _backpack_collapsed:
-                    collapsed_depths.add(depth)
-                visible_rows.append((text, payload, tag, depth, section_key))
-            continue
-        if tag == "spacer_half" and not skip:
-            visible_rows.append((text, payload, tag, depth, section_key))
-            continue
-        if tag is False and not skip:
-            visible_rows.append((text, payload, tag, depth, section_key))
-
-    if not visible_rows:
-        empty = font.render("（空）", False, (140, 140, 160))
-        surface.blit(empty, (panel_x + 12, list_y))
-        return
-
-    content_h = 0
-    for text, payload, tag, depth, section_key in visible_rows:
-        if tag == "spacer_half":
-            content_h += line_h // 2
-        else:
-            content_h += line_h
-    max_scroll = max(0, content_h - list_h)
-    _backpack_scrollbar.begin(content_h, list_h)
-
-    old_clip = surface.get_clip()
-    clip_rect = pygame.Rect(panel_x + 8, list_y, max_text_w, list_h)
-    surface.set_clip(clip_rect)
-
-    cy = list_y - _backpack_scrollbar.scroll_y
-    for text, payload, tag, depth, section_key in visible_rows:
-        if tag == "spacer_half":
-            cy += line_h // 2
-            continue
-        sy = cy
-        indent = min(depth, 1) * 12
-        bx = panel_x + 6 + indent
-        max_text_w_real = max_text_w - indent
-        is_header = (tag is True or tag == "subheader")
-        if is_header:
-            has_hidden = False
-            if section_key and section_key.startswith("limb_"):
-                parts = section_key.split("_", 2)
-                idx = int(parts[1])
-                if 0 <= idx < len(world.player.anatomy):
-                    part = world.player.anatomy[idx]
-                    if len(parts) == 3:
-                        slot_name = parts[2]
-                        shape = SHAPES.get(part["shape"])
-                        if shape:
-                            sd = shape.get("slots", {}).get(slot_name, {})
-                            if sd.get("max_items") == 1:
-                                sub = part.get(slot_name)
-                                has_hidden = sub and sub.get("_hidden", False)
-                            else:
-                                slot_items = part.get(slot_name, [])
-                                has_hidden = any(s.get("_hidden") for s in slot_items)
-                    else:
-                        has_hidden = part.get("_hidden", False)
-            header_color = (200, 150, 220) if has_hidden else (160, 160, 200)
-            collapsed = section_key and section_key in _backpack_collapsed
-            arrow = "+ " if collapsed else "- "
-            label = font.render(arrow + text, False, header_color)
-            bar_w = min(label.get_width() + 8, max_text_w_real)
-            bar_y = sy + label.get_height() - 1
-            pygame.draw.rect(surface, (70, 70, 100), (bx, bar_y, bar_w, 2))
-            arrow_w = font.render(arrow, False, (0, 0, 0)).get_width()
-            _item_hit_zones.append((bx, sy, arrow_w, line_h, section_key, "header"))
-            if tag == "subheader":
-                _item_hit_zones.append((bx + arrow_w, sy, label.get_width() - arrow_w, line_h, section_key, "slot_header"))
-            elif section_key and re.match(r"^limb_\d+$", section_key):
-                idx = int(section_key.split("_")[1])
-                if 0 <= idx < len(world.player.anatomy):
-                    part = world.player.anatomy[idx]
-                    _item_hit_zones.append((bx + arrow_w, sy, label.get_width() - arrow_w, line_h, part, "limb_header"))
-                else:
-                    _item_hit_zones.append((bx, sy, label.get_width(), line_h, section_key, "header"))
-            else:
-                _item_hit_zones.append((bx, sy, label.get_width(), line_h, section_key, "header"))
-        else:
-            item_is_hidden = False
-            if payload is not None:
-                p_item, p_ctx = payload
-                item_is_hidden = p_item.get("_hidden", False)
-            color = (180, 120, 200) if item_is_hidden else (200, 200, 220)
-            label = font.render(text, False, color)
-            if payload is not None:
-                item, ctx = payload
-                _item_hit_zones.append((bx, sy, label.get_width(), line_h, item, ctx))
-        surface.blit(label, (bx, sy))
-        cy += line_h
-
-    surface.set_clip(old_clip)
-
-    if _backpack_scrollbar.max_scroll > 0:
-        bar_w = 6
-        bar_x = panel_x + panel_w - bar_w - 4
-        _backpack_scrollbar.draw_track(surface, bar_x, list_y, bar_w, list_h)
+    _draw_foldable_panel(
+        surface, world,
+        panel_x, panel_y, panel_w, panel_h,
+        "背包", rows,
+        _backpack_scrollbar,
+        _backpack_collapsed, _backpack_show_hidden,
+        has_overlay=True,
+        panel_name="backpack",
+    )
 
 
 def _build_nearby_rows(nearby_piles):
@@ -1782,6 +1889,7 @@ def _build_nearby_rows(nearby_piles):
     for idx, (px, py, items) in enumerate(nearby_piles):
         section_key = "side_nearby_" + str(idx)
         rows.append(("物品堆", None, True, 0, section_key))
+        rows.append((None, None, "spacer_half", 1, None))
         for it in items:
             rows.append((item_label(it), (it, "nearby_pile"), False, 1, None))
     return rows
@@ -1796,6 +1904,7 @@ def _build_organ_rows(world):
         shape_def = SHAPES.get(part["shape"])
         part_name = part.get("_name") or (shape_def.get("name", part["shape"]) if shape_def else part["shape"])
         rows.append((part_name, None, True, 0, section_key))
+        rows.append((None, None, "spacer_half", 1, None))
         if shape_def:
             for slot_name, slot_def in shape_def.get("slots", {}).items():
                 item = part.get(slot_name)
@@ -1847,127 +1956,24 @@ def _build_equipment_rows(world):
 
 
 def _draw_side_panel(surface, world, title, rows):
-    font = _get_font()
     iw = config.INTERNAL_WIDTH
     ih = config.INTERNAL_HEIGHT
-    line_h = font.get_height() + 1
 
     panel_w = iw // 2 - 4
     panel_x = 4
     panel_y = 4
     panel_h = ih - 30
-    pygame.draw.rect(surface, (30, 30, 40), (panel_x, panel_y, panel_w, panel_h), border_radius=8)
-    pygame.draw.rect(surface, (80, 80, 100), (panel_x, panel_y, panel_w, panel_h), 2, border_radius=8)
 
-    title_label = font.render(title, False, (220, 220, 240))
-    surface.blit(title_label, (panel_x + 8, panel_y + 10))
-
-    list_y = panel_y + 36
-    list_h = panel_h - 42
-    left_margin = 8
-    max_text_w = panel_w - 16 - left_margin
-
-    visible_rows = []
-    collapsed_depths = set()
-    for text, payload, tag, depth, section_key in rows:
-        skip = any(d < depth for d in collapsed_depths)
-        is_header = (tag is True or tag == "subheader")
-        if is_header:
-            if not skip:
-                collapsed_depths = {d for d in collapsed_depths if d < depth}
-                if section_key and section_key in _backpack_collapsed:
-                    collapsed_depths.add(depth)
-                visible_rows.append((text, payload, tag, depth, section_key))
-            continue
-        if tag == "spacer_half" and not skip:
-            visible_rows.append((text, payload, tag, depth, section_key))
-            continue
-        if tag is False and not skip:
-            visible_rows.append((text, payload, tag, depth, section_key))
-
-    if not visible_rows:
-        empty = font.render("（空）", False, (140, 140, 160))
-        surface.blit(empty, (panel_x + 12 + left_margin, list_y))
-        return
-
-    content_h = 0
-    for text, payload, tag, depth, section_key in visible_rows:
-        if tag == "spacer_half":
-            content_h += line_h // 2
-        else:
-            content_h += line_h
-    _side_scrollbar.begin(content_h, list_h)
-
-    old_clip = surface.get_clip()
-    clip_rect = pygame.Rect(panel_x + 8 + left_margin, list_y, max_text_w, list_h)
-    surface.set_clip(clip_rect)
-
-    cy = list_y - _side_scrollbar.scroll_y
-    for text, payload, tag, depth, section_key in visible_rows:
-        if tag == "spacer_half":
-            cy += line_h // 2
-            continue
-        sy = cy
-        indent = min(depth, 1) * 12
-        bx = panel_x + 6 + left_margin + indent
-        max_text_w_real = max_text_w - indent
-        is_header = (tag is True or tag == "subheader")
-        if is_header:
-            bp = None
-            has_hidden = False
-            if section_key and (section_key.startswith("side_organ_") or section_key.startswith("side_equip_") or section_key.startswith("equip_slot_")):
-                parts = section_key.split("_", 3)
-                if len(parts) >= 3:
-                    try:
-                        aidx = int(parts[2])
-                        if 0 <= aidx < len(world.player.anatomy):
-                            bp = world.player.anatomy[aidx]
-                            if len(parts) == 4:
-                                slot_name = parts[3]
-                                shape = SHAPES.get(bp["shape"])
-                                if shape:
-                                    sd = shape.get("slots", {}).get(slot_name, {})
-                                    if sd.get("max_items") == 1:
-                                        sub = bp.get(slot_name)
-                                        has_hidden = sub and sub.get("_hidden", False)
-                                    else:
-                                        slot_items = bp.get(slot_name, [])
-                                        has_hidden = any(s.get("_hidden") for s in slot_items)
-                            else:
-                                has_hidden = bp.get("_hidden", False)
-                    except ValueError:
-                        pass
-            header_color = (200, 150, 220) if has_hidden else (160, 160, 200)
-            collapsed = section_key and section_key in _backpack_collapsed
-            arrow = "+ " if collapsed else "- "
-            label = font.render(arrow + text, False, header_color)
-            bar_w = min(label.get_width() + 8, max_text_w_real)
-            bar_y = sy + label.get_height() - 1
-            pygame.draw.rect(surface, (70, 70, 100), (bx, bar_y, bar_w, 2))
-            arrow_w = font.render(arrow, False, (0, 0, 0)).get_width()
-            _item_hit_zones.append((bx, sy, arrow_w, line_h, section_key, "header"))
-            if tag == "subheader":
-                _item_hit_zones.append((bx + arrow_w, sy, label.get_width() - arrow_w, line_h, section_key, "slot_header"))
-            elif section_key and section_key.startswith("equip_slot_"):
-                _item_hit_zones.append((bx + arrow_w, sy, label.get_width() - arrow_w, line_h, section_key, "slot_header"))
-            elif bp is not None:
-                _item_hit_zones.append((bx + arrow_w, sy, label.get_width() - arrow_w, line_h, bp, "limb_header"))
-        else:
-            item_is_hidden = payload is not None and payload[0].get("_hidden", False)
-            color = (180, 120, 200) if item_is_hidden else (200, 200, 220)
-            label = font.render(text, False, color)
-            if payload is not None:
-                item, ctx = payload
-                _item_hit_zones.append((bx, sy, label.get_width(), line_h, item, ctx))
-        surface.blit(label, (bx, sy))
-        cy += line_h
-
-    surface.set_clip(old_clip)
-
-    if _side_scrollbar.max_scroll > 0:
-        bar_w = 6
-        bar_x = panel_x + 4
-        _side_scrollbar.draw_track(surface, bar_x, list_y, bar_w, list_h)
+    _draw_foldable_panel(
+        surface, world,
+        panel_x, panel_y, panel_w, panel_h,
+        title, rows,
+        _side_scrollbar,
+        _backpack_collapsed, _backpack_show_hidden,
+        scrollbar_on_left=True,
+        content_pad=8,
+        title_align_left=True,
+    )
 
     rect = _panel_rects.get("backpack")
     if rect:
@@ -1984,13 +1990,13 @@ def _draw_weight_panel(surface, world):
 
     weight = total_carry_weight(world.player)
     max_weight = world.player.strength * 2
-    weight_text = font.render(f"负重: {weight:.3f} / {max_weight:.3f}", False, (220, 220, 240))
+    weight_text = font.render(f"负重: {round(weight)} / {round(max_weight)}", False, (220, 220, 240))
 
-    panel_w = iw - 8 - 24
-    panel_h = 22
+    panel_w = iw - 8 - 22 - 24
+    panel_h = 20
     panel_x = 4 + 24
     panel_y = ih - panel_h - 4
-    _weight_panel_rect = (4, panel_y, iw - 8, panel_h)
+    _weight_panel_rect = (6, panel_y, iw - 32, panel_h)
 
     pygame.draw.rect(surface, (30, 30, 40), (panel_x, panel_y, panel_w, panel_h), border_radius=8)
     pygame.draw.rect(surface, (80, 80, 100), (panel_x, panel_y, panel_w, panel_h), 2, border_radius=8)
@@ -1999,21 +2005,161 @@ def _draw_weight_panel(surface, world):
     ty = panel_y + (panel_h - weight_text.get_height()) // 2
     surface.blit(weight_text, (tx, ty))
 
-    btn_size = 22
+    btn_size = 20
     btn_x = 6
     btn_y = panel_y + (panel_h - btn_size) // 2
     _nearby_toggle_rect = (btn_x, btn_y, btn_size, btn_size)
 
     _panel_rects["weight_bar"] = _weight_panel_rect
 
-    btn_color = (60, 60, 85)
+    btn_color = (80, 80, 90)
     pygame.draw.rect(surface, btn_color, (btn_x, btn_y, btn_size, btn_size), border_radius=4)
-    pygame.draw.rect(surface, (100, 100, 130), (btn_x, btn_y, btn_size, btn_size), 1, border_radius=4)
+    pygame.draw.rect(surface, (160, 160, 180), (btn_x, btn_y, btn_size, btn_size), 1, border_radius=4)
 
-    m_label = font.render("M", False, (180, 180, 200))
+    m_label = font.render("M", False, (220, 220, 240))
     mx = btn_x + (btn_size - m_label.get_width()) // 2
     my = btn_y + (btn_size - m_label.get_height()) // 2
     surface.blit(m_label, (mx, my))
+
+    close_size = 20
+    close_x = iw - close_size - 4
+    close_y = panel_y
+    pygame.draw.rect(surface, (80, 80, 90), (close_x, close_y, close_size, close_size), border_radius=4)
+    pygame.draw.rect(surface, (160, 160, 180), (close_x, close_y, close_size, close_size), 1, border_radius=4)
+    close_surf = font.render("×", False, (220, 220, 240))
+    cx = close_x + (close_size - close_surf.get_width()) // 2
+    cy = close_y + (close_size - close_surf.get_height()) // 2
+    surface.blit(close_surf, (cx, cy))
+
+
+_baseui_bar_rect = None
+
+
+def _draw_baseui_bar(surface, world):
+    global _baseui_bar_rect, _msg_panel_rect
+    from . import message_log as msglog
+
+    font = _get_font()
+    iw = config.INTERNAL_WIDTH
+    ih = config.INTERNAL_HEIGHT
+
+    bar_h = 20
+    bar_y = ih - bar_h - 4
+    btn_size = 20
+    btn_x = 6
+    btn_y = bar_y + (bar_h - btn_size) // 2
+
+    panel_w = iw - 8 - btn_size - 4
+    panel_x = 4 + btn_size + 4
+
+    # Base bar background
+    pygame.draw.rect(surface, (30, 30, 40), (panel_x, bar_y, panel_w, bar_h), border_radius=8)
+    pygame.draw.rect(surface, (80, 80, 100), (panel_x, bar_y, panel_w, bar_h), 2, border_radius=8)
+
+    # M button
+    btn_color = (80, 80, 90)
+    pygame.draw.rect(surface, btn_color, (btn_x, btn_y, btn_size, btn_size), border_radius=4)
+    pygame.draw.rect(surface, (160, 160, 180), (btn_x, btn_y, btn_size, btn_size), 1, border_radius=4)
+
+    m_label = font.render("M", False, (220, 220, 240))
+    mx = btn_x + (btn_size - m_label.get_width()) // 2
+    my = btn_y + (btn_size - m_label.get_height()) // 2
+    surface.blit(m_label, (mx, my))
+
+    # Latest message text
+    latest = msglog.get_latest()
+    if latest:
+        text_color = (160, 170, 200)
+        clip_w = panel_w - 8
+        if font.size(latest)[0] > clip_w:
+            while font.size(latest + "...")[0] > clip_w and len(latest) > 3:
+                latest = latest[:-1]
+            latest += "..."
+        text_surf = font.render(latest, False, text_color)
+        text_x = panel_x + 6
+        text_y = bar_y + (bar_h - text_surf.get_height()) // 2
+        surface.blit(text_surf, (text_x, text_y))
+
+    _baseui_bar_rect = (4, bar_y, iw - 30, bar_h)
+    _panel_rects["baseui_bar"] = _baseui_bar_rect
+
+    # Sub-panel (message log history)
+    if _msg_panel_open:
+        msg_panel_h = 130
+        msg_panel_y = bar_y - msg_panel_h - 2
+        msg_panel_x = panel_x
+        msg_panel_w = panel_w
+
+        _msg_panel_rect = (msg_panel_x, msg_panel_y, msg_panel_w, msg_panel_h)
+
+        pygame.draw.rect(surface, (25, 25, 35), (msg_panel_x, msg_panel_y, msg_panel_w, msg_panel_h), border_radius=6)
+        pygame.draw.rect(surface, (80, 80, 100), (msg_panel_x, msg_panel_y, msg_panel_w, msg_panel_h), 1, border_radius=6)
+
+        msgs = msglog.get_all()
+        line_h = 14
+        max_text_w = msg_panel_w - 24
+        msg_font = _get_font()
+
+        # Pre-wrap all messages into lines, keep original per-msg grouping
+        wrapped_groups = []
+        for m in msgs:
+            if msg_font.size(m)[0] <= max_text_w:
+                wrapped_groups.append([m])
+            else:
+                words = list(m)
+                lines = []
+                buf = ""
+                for ch in words:
+                    if msg_font.size(buf + ch)[0] > max_text_w:
+                        lines.append(buf)
+                        buf = ch
+                    else:
+                        buf += ch
+                if buf:
+                    lines.append(buf)
+                wrapped_groups.append(lines)
+
+        # Flatten groups; between groups insert a bar placeholder
+        wrapped = []
+        for g in wrapped_groups:
+            if wrapped:
+                wrapped.append(None)
+            wrapped.extend(g)
+
+        bar_extra = 2
+        content_h = len(wrapped) * line_h + (len(wrapped_groups) - 1) * bar_extra
+        view_h = msg_panel_h - 8
+        _msg_scrollbar.begin(content_h, view_h)
+
+        clip_rect = pygame.Rect(msg_panel_x + 4, msg_panel_y + 4, msg_panel_w - 16, view_h)
+        old_clip = surface.get_clip()
+        surface.set_clip(clip_rect)
+
+        scroll = _msg_scrollbar.scroll_y
+        mc = (140, 150, 180)
+        bar_color = (70, 75, 95)
+        y = msg_panel_y + 4
+        for line in wrapped:
+            if line is None:
+                bar_y = y + line_h // 2 - 6 - scroll
+                if msg_panel_y + 4 <= bar_y <= msg_panel_y + 4 + view_h:
+                    pygame.draw.line(surface, bar_color, (msg_panel_x + 8, bar_y), (msg_panel_x + msg_panel_w - 16, bar_y), 2)
+                y += bar_extra
+                continue
+            draw_y = y - scroll
+            if msg_panel_y + 4 <= draw_y + line_h and draw_y <= msg_panel_y + 4 + view_h:
+                line_surf = msg_font.render(line, False, mc)
+                surface.blit(line_surf, (msg_panel_x + 6, draw_y))
+            y += line_h
+
+        surface.set_clip(old_clip)
+
+        # Scrollbar track
+        track_x = msg_panel_x + msg_panel_w - 10
+        track_y = msg_panel_y + 4
+        track_w = 6
+        track_h = view_h
+        _msg_scrollbar.draw_track(surface, track_x, track_y, track_w, track_h)
 
 
 def _draw_giant_cells(surface, world, animator, ox, oy, ts, iw, ih):

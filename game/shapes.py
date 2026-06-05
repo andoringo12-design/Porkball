@@ -12,6 +12,7 @@ SHAPES = {
             "镀层": {
                 "max_items": 1,
                 "shape_match": ["层型"],
+                "size_mult": 0,
                 "tags": {"比例": ["0.1"], "固定": []},
             },
         },
@@ -61,6 +62,7 @@ SHAPES = {
             "镀层": {
                 "max_items": 1,
                 "shape_match": ["层型"],
+                "size_mult": 0,
                 "tags": {"比例": ["0.1"]},
             },
         },
@@ -127,11 +129,13 @@ SHAPES = {
             "镀层": {
                 "max_items": 1,
                 "shape_match": ["层型"],
+                "size_mult": 0,
                 "tags": {"比例": ["0.1"], "固定": []},
             },
             "骨_0": {
                 "max_items": 1,
                 "shape_match": ["骨头"],
+                "size_mult": 0,
                 "weight_mult": 0.5,
                 "algorithm": "支撑",
                 "tags": {"比例": ["0.1"], "固定": [], "支撑": ["0.3"], "子名": ["前臂"]},
@@ -140,6 +144,7 @@ SHAPES = {
             "骨_1": {
                 "max_items": 1,
                 "shape_match": ["骨头"],
+                "size_mult": 0,
                 "weight_mult": 0.5,
                 "algorithm": "支撑",
                 "tags": {"比例": ["0.1"], "固定": [], "支撑": ["0.3"], "子名": ["后臂"]},
@@ -315,6 +320,7 @@ SHAPES = {
             "镀层": {
                 "max_items": 1,
                 "shape_match": ["层型"],
+                "size_mult": 0,
                 "tags": {"比例": ["0.1"], "固定": []},
             },
         },
@@ -389,11 +395,13 @@ SHAPES = {
             "镀层": {
                 "max_items": 1,
                 "shape_match": ["层型"],
+                "size_mult": 0,
                 "tags": {"比例": ["0.1"], "固定": []},
             },
             "骨_0": {
                 "max_items": 1,
                 "shape_match": ["骨头"],
+                "size_mult": 0,
                 "weight_mult": 0.5,
                 "algorithm": "支撑",
                 "tags": {"比例": ["0.1"], "固定": [], "支撑": ["0.3"], "子名": ["大腿"]},
@@ -402,6 +410,7 @@ SHAPES = {
             "骨_1": {
                 "max_items": 1,
                 "shape_match": ["骨头"],
+                "size_mult": 0,
                 "weight_mult": 0.5,
                 "algorithm": "支撑",
                 "tags": {"比例": ["0.1"], "固定": [], "支撑": ["0.3"], "子名": ["小腿"]},
@@ -428,11 +437,13 @@ SHAPES = {
             "镀层": {
                 "max_items": 1,
                 "shape_match": ["层型"],
+                "size_mult": 0,
                 "tags": {"比例": ["0.1"], "固定": []},
             },
             "骨_0": {
                 "max_items": 1,
                 "shape_match": ["骨头"],
+                "size_mult": 0,
                 "weight_mult": 0.5,
                 "algorithm": "支撑",
                 "tags": {"比例": ["0.1"], "固定": [], "支撑": ["0.3"], "子名": ["颅骨"]},
@@ -442,6 +453,7 @@ SHAPES = {
                 "max_items": None,
                 "tag_match": ["器官"],
                 "capacity_ratio": 0.8,
+                "weight_mult": 0,
             },
         },
     },
@@ -457,11 +469,13 @@ SHAPES = {
             "镀层": {
                 "max_items": 1,
                 "shape_match": ["层型"],
+                "size_mult": 0,
                 "tags": {"比例": ["0.1"], "固定": []},
             },
             "骨_0": {
                 "max_items": 1,
                 "shape_match": ["骨头"],
+                "size_mult": 0,
                 "weight_mult": 0.5,
                 "algorithm": "支撑",
                 "tags": {"比例": ["0.1"], "固定": [], "支撑": ["0.3"], "子名": ["脊柱"]},
@@ -471,10 +485,11 @@ SHAPES = {
                 "max_items": None,
                 "tag_match": ["器官"],
                 "capacity_ratio": 0.8,
+                "weight_mult": 0,
             },
         },
     },
-    "移动残肢": {
+    "移动肢体": {
         "name": "移动残肢",
         "tags": {},
         "deform": None,
@@ -530,5 +545,15 @@ SHAPES = {
         "base_damage": 0.5,
         "penetration_base": 0,
         "integrity_base": 150,
+    },
+    "球体": {
+        "name": "球体",
+        "suffix": "球",
+        "deform": None,
+        "damaged_shape": {"target": "碎屑", "threshold": 0.8},
+        "base_damage": 0.5,
+        "penetration_base": 1,
+        "integrity_base": 400,
+        "slots": {},
     },
 }
