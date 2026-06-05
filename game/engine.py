@@ -275,9 +275,9 @@ class Engine:
                                 limb_options = []
                                 for idx, part in enumerate(p.anatomy):
                                     shape = SHAPES.get(part["shape"])
-                                    if not shape or "操作" not in shape.get("tags", {}):
+                                    if not shape or "装备" not in shape.get("tags", {}):
                                         continue
-                                    label = part.get("_name") or f"操作肢体{idx+1}"
+                                    label = part.get("_name") or f"{shape.get('name', '肢体')}{idx+1}"
                                     limb_options.append((label, f"equip_skill:{idx}"))
                                 if limb_options:
                                     items = [("装备", limb_options)]
@@ -651,9 +651,9 @@ class Engine:
             menu_groups = {}
             for idx, part in enumerate(p.anatomy):
                 shape = SHAPES.get(part["shape"])
-                if not shape or "操作" not in shape.get("tags", {}):
+                if not shape or "装备" not in shape.get("tags", {}):
                     continue
-                limb_label = part.get("_name") or f"操作肢体{idx+1}"
+                limb_label = part.get("_name") or f"{shape.get('name', '肢体')}{idx+1}"
                 for slot_name, slot_def in shape.get("slots", {}).items():
                     group = slot_def.get("group", slot_name)
                     if group not in menu_groups:

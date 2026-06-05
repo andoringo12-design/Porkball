@@ -378,7 +378,7 @@ SHAPES = {
     },
     "移动肢体": {
         "name": "移动肢体",
-        "tags": {},
+        "tags": {"装备": {}},
         "deform": None,
         "damaged_shape": {"target": "移动残肢", "threshold": 0.8},
         "base_damage": 2,
@@ -522,7 +522,7 @@ SHAPES = {
     },
     "手套": {
         "name": "手套",
-        "suffix": "套",
+        "suffix": "手套",
         "tags": {"手套": {}},
         "deform": None,
         "damaged_shape": {"target": "碎屑", "threshold": 0.8},
